@@ -1,5 +1,6 @@
 """Functions to extract OpenAlex IDs from Models."""
 
+import re
 from urllib.parse import urlsplit
 
 from pub_analyzer.models.author import Author, AuthorOpenAlexKey, AuthorResult, DehydratedAuthor
@@ -103,3 +104,62 @@ def get_source_id(source: DehydratedSource | Source) -> str:
         ```
     """
     return _get_key(source.id)
+
+
+def _parse_key(openalex_id: str, prefix: str, entity: str) -> str:
+    """Read the OpenAlex key of an entity from an ID written by a person.
+
+    Args:
+        openalex_id: Key, like `A5015201707`, or URL ending in it, like `https://openalex.org/A5015201707`.
+        prefix: Letter every key of the entity starts with.
+        entity: Name of the entity, for the error message.
+
+    Returns:
+        The key, upper case.
+
+    Raises:
+        ValueError: The ID is not one of the entity.
+    """
+    key = _get_key(openalex_id.strip()).upper()
+    if not re.fullmatch(rf"{prefix}\d+", key):
+        raise ValueError(
+            f"{openalex_id!r} is not an OpenAlex {entity} ID, like '{prefix}123456789' or 'https://openalex.org/{prefix}123456789'."
+        )
+
+    return key
+
+
+def parse_author_key(openalex_id: str) -> AuthorOpenAlexKey:
+    """Read the OpenAlex key of an author from an ID written by a person.
+
+    Args:
+        openalex_id: Key, like `A5015201707`, or URL ending in it, like `https://openalex.org/A5015201707`.
+
+    Returns:
+        Author OpenAlex key, upper case.
+
+    Raises:
+        ValueError: The ID is not an author ID.
+
+    Example:
+        ```python
+        parse_author_key("https://openalex.org/a5015201707")
+        # 'A5015201707'
+        ```
+    """
+    return _parse_key(openalex_id, prefix="A", entity="author")
+
+
+def parse_institution_key(openalex_id: str) -> InstitutionOpenAlexKey:
+    """Read the OpenAlex key of an institution from an ID written by a person.
+
+    Args:
+        openalex_id: Key, like `I916541031`, or URL ending in it, like `https://openalex.org/I916541031`.
+
+    Returns:
+        Institution OpenAlex key, upper case.
+
+    Raises:
+        ValueError: The ID is not an institution ID.
+    """
+    return _parse_key(openalex_id, prefix="I", entity="institution")

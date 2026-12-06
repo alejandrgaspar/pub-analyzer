@@ -2,14 +2,14 @@
 
 from typing import Any
 
-import httpx2
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.widgets import Button, Collapsible, Label, Static
 
-from pub_analyzer.internal.identifier import get_author_id
+from pub_analyzer.errors import PubAnalyzerError
 from pub_analyzer.models.author import Author, AuthorResult
+from pub_analyzer.widgets.common.client import get_client
 from pub_analyzer.widgets.common.filters import DateRangeFilter, Filter
 from pub_analyzer.widgets.common.summary import SummaryWidget
 from pub_analyzer.widgets.report.core import CreateAuthorReportWidget
@@ -80,18 +80,15 @@ class AuthorSummaryWidget(SummaryWidget):
         self.loading = True
         self.run_worker(self.load_data(), exclusive=True)
 
-    async def _get_info(self) -> None:
-        """Query OpenAlex API."""
-        author_id = get_author_id(self.author_result)
-        url = f"https://api.openalex.org/authors/{author_id}"
-
-        async with httpx2.AsyncClient() as client:
-            results = (await client.get(url)).json()
-            self.author = Author(**results)
-
     async def load_data(self) -> None:
         """Query OpenAlex API and composing the widget."""
-        await self._get_info()
+        try:
+            self.author = await get_client(self).get_author(self.author_result)
+        except PubAnalyzerError as exc:
+            self.loading = False
+            self.app.notify(title="Error loading author!", message=str(exc), severity="error", timeout=60.0)
+            return
+
         await self.mount(_AuthorSummaryWidget(author=self.author))
 
         self.loading = False

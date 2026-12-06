@@ -2,14 +2,14 @@
 
 from typing import Any
 
-import httpx2
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.widgets import Button, Collapsible, Label, Static
 
-from pub_analyzer.internal.identifier import get_institution_id
+from pub_analyzer.errors import PubAnalyzerError
 from pub_analyzer.models.institution import Institution, InstitutionResult
+from pub_analyzer.widgets.common.client import get_client
 from pub_analyzer.widgets.common.filters import DateRangeFilter, Filter
 from pub_analyzer.widgets.common.summary import SummaryWidget
 from pub_analyzer.widgets.report.core import CreateInstitutionReportWidget
@@ -80,18 +80,15 @@ class InstitutionSummaryWidget(SummaryWidget):
         self.loading = True
         self.run_worker(self.load_data(), exclusive=True)
 
-    async def _get_info(self) -> None:
-        """Query OpenAlex API."""
-        institution_id = get_institution_id(self.institution_result)
-        url = f"https://api.openalex.org/institutions/{institution_id}"
-
-        async with httpx2.AsyncClient() as client:
-            results = (await client.get(url)).json()
-            self.institution = Institution(**results)
-
     async def load_data(self) -> None:
         """Query OpenAlex API and composing the widget."""
-        await self._get_info()
+        try:
+            self.institution = await get_client(self).get_institution(self.institution_result)
+        except PubAnalyzerError as exc:
+            self.loading = False
+            self.app.notify(title="Error loading institution!", message=str(exc), severity="error", timeout=60.0)
+            return
+
         await self.mount(_InstitutionSummaryWidget(institution=self.institution))
 
         self.loading = False

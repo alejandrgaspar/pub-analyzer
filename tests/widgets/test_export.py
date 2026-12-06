@@ -48,7 +48,7 @@ def destination(home: Path) -> Path:
 def render_pdf(monkeypatch: pytest.MonkeyPatch) -> Mock:
     """Replace the PDF renderer with a mock."""
     render = Mock()
-    monkeypatch.setattr(export, "render_report", render)
+    monkeypatch.setattr(export, "render_pdf", render)
     return render
 
 
@@ -133,7 +133,7 @@ async def test_pdf_export_renders_the_report(destination: Path, render_pdf: Mock
         await click_when_ready(pilot, pane.query_one("#export-report-button", Button))
         await wait_for_workers(pilot)
 
-    render_pdf.assert_called_once_with(report=report, file_path=destination / "author-02-03-2024.pdf")
+    render_pdf.assert_called_once_with(report, destination / "author-02-03-2024.pdf")
     assert notify.call_args.kwargs["title"] == "Report exported successfully!"
 
 

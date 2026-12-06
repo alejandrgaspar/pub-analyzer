@@ -83,8 +83,8 @@ class DateRangeFilter(Filter):
 
     @property
     def validation_state(self) -> bool:
-        """Return true if all datetime inputs are correctly formatted."""
-        return all([self.from_date, self.to_date])
+        """Return true if both dates are correctly formatted, and the range does not end before it starts."""
+        return self.from_date is not None and self.to_date is not None and self.from_date <= self.to_date
 
     @on(Checkbox.Changed)
     def toggle_filter_disabled(self, event: Checkbox.Changed) -> None:

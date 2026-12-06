@@ -1,12 +1,10 @@
-"""Integration test of the make_report function from pub_analyzer/internal/report.py."""
+"""Integration test of author reports, against recorded OpenAlex responses."""
 
-import httpx2 as httpx
 import pytest
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel
 
-from pub_analyzer.internal.report import make_author_report
-from pub_analyzer.models.author import Author
-from pub_analyzer.models.report import AuthorReport, CitationSummary, OpenAccessSummary, WorkTypeCounter
+from pub_analyzer import AsyncPubAnalyzer
+from pub_analyzer.models.report import CitationSummary, OpenAccessSummary, WorkTypeCounter
 
 
 class ExpectedReportData(BaseModel):
@@ -58,13 +56,11 @@ class ExpectedReportData(BaseModel):
 )
 @pytest.mark.vcr
 async def test_make_author_report(author_openalex_id: str, expected_report: ExpectedReportData) -> None:
-    """Integration test of make_author_report function."""
-    url = f"https://api.openalex.org/authors/{author_openalex_id}"
-    async with httpx.AsyncClient() as client:
-        result = (await client.get(url)).json()
-        author: Author = TypeAdapter(Author).validate_python(result)
+    """Make an author report from the author's OpenAlex ID alone."""
+    async with AsyncPubAnalyzer() as pa:
+        report = await pa.author_report(author_openalex_id)
 
-    report: AuthorReport = await make_author_report(author=author)
+    assert report.author.id == f"https://openalex.org/{author_openalex_id}"
 
     # Assert report summary is correct
     assert report.citation_summary.model_dump() == expected_report.citation_summary.model_dump()

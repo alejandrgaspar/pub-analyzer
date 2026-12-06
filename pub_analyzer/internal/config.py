@@ -26,6 +26,8 @@ import tomli_w
 from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, TomlConfigSettingsSource
 
+from pub_analyzer.errors import ConfigError
+
 APP_NAME = "pub-analyzer"
 """Name of the directory holding the configuration file."""
 
@@ -34,10 +36,6 @@ CONFIG_FILE_NAME = "config.toml"
 
 ENV_PREFIX = "PUB_ANALYZER_"
 """Prefix of the environment variables overriding the configuration file."""
-
-
-class ConfigError(Exception):
-    """The configuration file exists but cannot be used."""
 
 
 def config_dir() -> Path:

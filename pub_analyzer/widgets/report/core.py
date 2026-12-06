@@ -1,16 +1,11 @@
 """Main Report widgets."""
 
 import datetime
-import gc
 import pathlib
-from collections.abc import Iterator
-from contextlib import contextmanager
 from enum import Enum
 from time import time
 from typing import ClassVar
 
-import httpx2
-from pydantic import TypeAdapter, ValidationError
 from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
@@ -20,19 +15,25 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Button, Label, ProgressBar, Static, TabbedContent, TabPane
 
-from pub_analyzer.internal.config import ConfigError, config_path
-from pub_analyzer.internal.openalex.client import (
-    API_KEY_ENV_VAR,
-    API_KEY_SETTINGS_URL,
-    AUTHENTICATION_STATUS_CODES,
-    redact_api_key,
+from pub_analyzer.api import DateRange
+from pub_analyzer.errors import (
+    AuthenticationError,
+    ConfigError,
+    InvalidReportError,
+    NetworkError,
+    OpenAlexError,
+    PubAnalyzerError,
+    RateLimitError,
 )
-from pub_analyzer.internal.report import FromDate, ToDate, make_author_report, make_institution_report
+from pub_analyzer.files import load_report
+from pub_analyzer.internal.config import config_path
+from pub_analyzer.internal.openalex.client import API_KEY_ENV_VAR, API_KEY_SETTINGS_URL
 from pub_analyzer.internal.report.progress import ReportProgress
 from pub_analyzer.models.author import Author
 from pub_analyzer.models.institution import Institution
 from pub_analyzer.models.report import AuthorReport, InstitutionReport
 from pub_analyzer.widgets.common import FileSystemSelector, Select
+from pub_analyzer.widgets.common.client import get_client
 
 from .author import AuthorReportPane
 from .export import ExportReportPane
@@ -41,22 +42,32 @@ from .source import SourcesReportPane
 from .work import WorkReportPane
 
 
-def build_report_error_message(exc: httpx2.HTTPStatusError | httpx2.TransportError) -> str:
+def build_report_error_message(exc: PubAnalyzerError) -> str:
     """Explain why a report could not be generated.
 
     Args:
-        exc: Failure raised while talking to the OpenAlex API.
+        exc: Failure raised while making the report.
 
     Returns:
         Message to show the user, never containing the API key.
+
+    Info:
+        The client's own messages tell developers how to pass a key in code. These point app
+        users at the API key button instead.
     """
-    if isinstance(exc, httpx2.TransportError):
+    if isinstance(exc, ConfigError):
+        return str(exc)
+
+    if isinstance(exc, NetworkError):
         return f"The report could not be generated because the OpenAlex API could not be reached. {exc}"
 
-    url = redact_api_key(exc.request.url)
-    status_error = f"HTTP Exception for url: {url}. Status code: {exc.response.status_code}"
+    if not isinstance(exc, OpenAlexError):
+        return f"The report could not be generated. {exc}"
 
-    if exc.response.status_code in AUTHENTICATION_STATUS_CODES:
+    # The URL of the error never carries the API key.
+    status_error = f"HTTP Exception for url: {exc.url}. Status code: {exc.status_code}"
+
+    if isinstance(exc, AuthenticationError | RateLimitError):
         return (
             "OpenAlex rejected the request. This usually means the API key is missing, invalid,"
             f" or out of credits for today. Get a key from {API_KEY_SETTINGS_URL}, save it with the API key button"
@@ -65,6 +76,22 @@ def build_report_error_message(exc: httpx2.HTTPStatusError | httpx2.TransportErr
         )
 
     return f"The report could not be generated due to a problem with the OpenAlex API. {status_error}"
+
+
+def date_range(start: datetime.datetime | None, end: datetime.datetime | None) -> DateRange | None:
+    """Turn the ends of a date filter into the range a report takes.
+
+    Args:
+        start: First day, or `None` when open.
+        end: Last day, or `None` when open.
+
+    Returns:
+        The range, or `None` when the filter is off and both ends are open.
+    """
+    if start is None and end is None:
+        return None
+
+    return DateRange(start=start, end=end)
 
 
 class ReportWidget(Static):
@@ -180,7 +207,7 @@ class CreateReportWidget(Static):
             start = time()
             report_widget = await self.make_report()
             elapsed = time() - start
-        except (httpx2.HTTPStatusError, httpx2.TransportError) as exc:
+        except PubAnalyzerError as exc:
             self.query_one(ReportProgressWidget).display = False
             self.app.notify(
                 title="Error making report!",
@@ -188,10 +215,6 @@ class CreateReportWidget(Static):
                 severity="error",
                 timeout=60.0,
             )
-            return None
-        except ConfigError as exc:
-            self.query_one(ReportProgressWidget).display = False
-            self.app.notify(title="Error making report!", message=str(exc), severity="error", timeout=60.0)
             return None
 
         self.app.notify(
@@ -234,19 +257,11 @@ class CreateAuthorReportWidget(CreateReportWidget):
 
     async def make_report(self) -> AuthorReportWidget:
         """Make report and create the widget."""
-        pub_from_date = FromDate(self.pub_from_date) if self.pub_from_date else None
-        pub_to_date = ToDate(self.pub_to_date) if self.pub_to_date else None
-
-        cited_from_date = FromDate(self.cited_from_date) if self.cited_from_date else None
-        cited_to_date = ToDate(self.cited_to_date) if self.cited_to_date else None
-
-        report = await make_author_report(
-            author=self.author,
+        report = await get_client(self).author_report(
+            self.author,
+            published=date_range(self.pub_from_date, self.pub_to_date),
+            cited=date_range(self.cited_from_date, self.cited_to_date),
             on_progress=self.report_progress,
-            pub_from_date=pub_from_date,
-            pub_to_date=pub_to_date,
-            cited_from_date=cited_from_date,
-            cited_to_date=cited_to_date,
         )
         return AuthorReportWidget(report=report)
 
@@ -276,46 +291,17 @@ class CreateInstitutionReportWidget(CreateReportWidget):
 
     async def make_report(self) -> InstitutionReportWidget:
         """Make report and create the widget."""
-        pub_from_date = FromDate(self.pub_from_date) if self.pub_from_date else None
-        pub_to_date = ToDate(self.pub_to_date) if self.pub_to_date else None
-
-        cited_from_date = FromDate(self.cited_from_date) if self.cited_from_date else None
-        cited_to_date = ToDate(self.cited_to_date) if self.cited_to_date else None
-
-        report = await make_institution_report(
-            institution=self.institution,
+        report = await get_client(self).institution_report(
+            self.institution,
+            published=date_range(self.pub_from_date, self.pub_to_date),
+            cited=date_range(self.cited_from_date, self.cited_to_date),
             on_progress=self.report_progress,
-            pub_from_date=pub_from_date,
-            pub_to_date=pub_to_date,
-            cited_from_date=cited_from_date,
-            cited_to_date=cited_to_date,
         )
         return InstitutionReportWidget(report=report)
 
 
 READ_REPORT_GROUP = "read-report"
 """Group of the workers reading a report from disk."""
-
-
-@contextmanager
-def paused_gc() -> Iterator[None]:
-    """Pause the garbage collector while creating many objects at once, like when loading a report.
-
-    The collector runs after every few thousand new objects, and its runs regularly go over all
-    the objects alive, so loading the millions of objects of a big report spent most of its time
-    in them.
-
-    Info:
-        Objects not in reference cycles are freed without the collector, so pausing it only
-        delays freeing cycles until it resumes. It stays off if it was off already.
-    """
-    was_enabled = gc.isenabled()
-    gc.disable()
-    try:
-        yield
-    finally:
-        if was_enabled:
-            gc.enable()
 
 
 class LoadReportWidget(Static):
@@ -339,6 +325,10 @@ class LoadReportWidget(Static):
 
     class ReportInvalid(Message, bubble=False):
         """The file read does not hold a report of the type chosen."""
+
+        def __init__(self, reason: str) -> None:
+            self.reason = reason
+            super().__init__()
 
     def __init__(self, entity_handler: EntityType = EntityType.AUTHOR) -> None:
         self.entity_handler = entity_handler
@@ -366,9 +356,6 @@ class LoadReportWidget(Static):
     def read_report(self, file_path: pathlib.Path, report_type: type[AuthorReport] | type[InstitutionReport]) -> None:
         """Read a report in a thread, so the app keeps responding while it is parsed.
 
-        Pydantic parses the file's bytes directly. Decoded to `str`, they can take up to four times
-        the size of the file. Read inline, they are freed once parsed, before the report is shown.
-
         The report, or the error, is sent in a message rather than kept as the worker's result.
         Textual leaves the last worker of each thread referenced from that thread, so a result
         kept there would stay in memory after the report is closed.
@@ -379,23 +366,17 @@ class LoadReportWidget(Static):
             and a half each time.
         """
         try:
-            with paused_gc():
-                report = TypeAdapter(report_type).validate_json(file_path.read_bytes())
-        except ValidationError:
-            self.post_message(self.ReportInvalid())
+            report = load_report(file_path, report_type)
+        except InvalidReportError as exc:
+            self.post_message(self.ReportInvalid(str(exc)))
         else:
             self.post_message(self.ReportRead(report))
 
     @on(ReportInvalid)
-    def explain_invalid_report(self) -> None:
+    def explain_invalid_report(self, message: ReportInvalid) -> None:
         """Explain that the file chosen does not hold a report of the type chosen."""
         self.loading = False
-        self.app.notify(
-            title="Error loading report!",
-            message="The report does not have the correct structure. This may be because it is an old version or because it is not of the specified type.",  # noqa: E501
-            severity="error",
-            timeout=10.0,
-        )
+        self.app.notify(title="Error loading report!", message=message.reason, severity="error", timeout=20.0)
 
     @on(ReportRead)
     async def show_report(self, message: ReportRead) -> None:

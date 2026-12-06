@@ -3,12 +3,13 @@
 import datetime
 from collections.abc import Iterable
 from typing import NewType
+from urllib.parse import urlencode
 
-FromDate = NewType("FromDate", datetime.datetime)
-"""DateTime marker for works published from this date."""
+FromDate = NewType("FromDate", datetime.date)
+"""Date marker for works published from this date. A `datetime` works too; only its date is used."""
 
-ToDate = NewType("ToDate", datetime.datetime)
-"""DateTime marker for works published up to this date."""
+ToDate = NewType("ToDate", datetime.date)
+"""Date marker for works published up to this date. A `datetime` works too; only its date is used."""
 
 BASE_URL = "https://api.openalex.org"
 """Root of the OpenAlex API."""
@@ -94,3 +95,51 @@ def build_source_url(source_key: str) -> str:
         Source URL.
     """
     return f"{BASE_URL}/sources/{source_key}"
+
+
+def build_author_url(author_key: str) -> str:
+    """Build the URL of a single author.
+
+    Args:
+        author_key: OpenAlex key of the author, like `A5015201707`.
+
+    Returns:
+        Author URL.
+    """
+    return f"{BASE_URL}/authors/{author_key}"
+
+
+def build_institution_url(institution_key: str) -> str:
+    """Build the URL of a single institution.
+
+    Args:
+        institution_key: OpenAlex key of the institution, like `I916541031`.
+
+    Returns:
+        Institution URL.
+    """
+    return f"{BASE_URL}/institutions/{institution_key}"
+
+
+def build_author_search_url(query: str) -> str:
+    """Build the URL searching authors by name.
+
+    Args:
+        query: Text to look for.
+
+    Returns:
+        Autocomplete URL, asking for each author's institution as the hint of the result.
+    """
+    return f"{BASE_URL}/autocomplete/authors?{urlencode({'author_hint': 'institution', 'q': query})}"
+
+
+def build_institution_search_url(query: str) -> str:
+    """Build the URL searching institutions by name.
+
+    Args:
+        query: Text to look for.
+
+    Returns:
+        Autocomplete URL.
+    """
+    return f"{BASE_URL}/autocomplete/institutions?{urlencode({'q': query})}"

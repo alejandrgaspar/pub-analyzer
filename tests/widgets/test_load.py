@@ -12,11 +12,12 @@ from pydantic import TypeAdapter
 from textual.pilot import Pilot
 from textual.widgets import Button, Tab, TabbedContent
 
+from pub_analyzer import files
+from pub_analyzer.internal.memory import paused_gc
 from pub_analyzer.main import PubAnalyzerApp
 from pub_analyzer.models.report import AuthorReport, CitationReport, CitationSummary, CitationType, InstitutionReport, WorkReport
 from pub_analyzer.widgets.common import FileSystemSelector
-from pub_analyzer.widgets.report import core
-from pub_analyzer.widgets.report.core import AuthorReportWidget, InstitutionReportWidget, LoadReportWidget, ReportWidget, paused_gc
+from pub_analyzer.widgets.report.core import AuthorReportWidget, InstitutionReportWidget, LoadReportWidget, ReportWidget
 from pub_analyzer.widgets.report.work import WorksTable
 from tests.data.author import AUTHOR
 from tests.data.builders import make_author_report, make_institution_report, make_work
@@ -87,7 +88,7 @@ def block_parsing(monkeypatch: pytest.MonkeyPatch) -> tuple[threading.Event, thr
             finally:
                 ended.set()
 
-    monkeypatch.setattr(core, "TypeAdapter", BlockingTypeAdapter)
+    monkeypatch.setattr(files, "TypeAdapter", BlockingTypeAdapter)
     return started, ended, release
 
 
@@ -266,7 +267,7 @@ async def test_loading_pauses_the_garbage_collector(home: Path, monkeypatch: pyt
             gc_enabled_while_parsing.append(gc.isenabled())
             return self.adapter.validate_json(data)
 
-    monkeypatch.setattr(core, "TypeAdapter", SpyTypeAdapter)
+    monkeypatch.setattr(files, "TypeAdapter", SpyTypeAdapter)
     path = home / "report.json"
     path.write_text(make_author_report().model_dump_json(by_alias=True), encoding="utf-8")
 

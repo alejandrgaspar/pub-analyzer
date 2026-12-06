@@ -3,7 +3,10 @@
 import json
 from typing import Any
 
-from pub_analyzer.models.report import AuthorReport, CitationReport, CitationType
+import pytest
+from pydantic import ValidationError
+
+from pub_analyzer.models.report import REPORT_SCHEMA_VERSION, AuthorReport, CitationReport, CitationType
 from pub_analyzer.models.work import CitingWork, Work
 from tests.data.builders import make_author_report, make_work
 
@@ -78,3 +81,17 @@ def test_reports_saved_with_whole_citing_works_and_concepts_still_load() -> None
     assert type(loaded.works[0].work) is Work
     assert type(loaded.works[0].cited_by[0].work) is CitingWork
     assert loaded.model_dump() == report.model_dump()
+
+
+def test_new_reports_carry_the_current_schema_version() -> None:
+    """Reports are stamped with the structure they are saved with."""
+    assert make_author_report().schema_version == REPORT_SCHEMA_VERSION
+
+
+@pytest.mark.parametrize("schema_version", [0, REPORT_SCHEMA_VERSION + 1])
+def test_unknown_schema_versions_are_refused(schema_version: int) -> None:
+    """Versions that never existed, or are newer than this one, are refused."""
+    saved = make_author_report().model_dump(mode="json", by_alias=True) | {"schema_version": schema_version}
+
+    with pytest.raises(ValidationError):
+        AuthorReport.model_validate(saved)

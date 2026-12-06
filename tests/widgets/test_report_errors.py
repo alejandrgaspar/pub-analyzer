@@ -3,16 +3,20 @@
 import httpx2 as httpx
 import pytest
 
+from pub_analyzer.errors import ConfigError, PubAnalyzerError
 from pub_analyzer.internal.config import config_path
 from pub_analyzer.internal.openalex.client import API_KEY_ENV_VAR
+from pub_analyzer.internal.openalex.errors import translate_http_error
 from pub_analyzer.widgets.report.core import build_report_error_message
 
 REQUEST = httpx.Request("GET", "https://api.openalex.org/works?filter=x&api_key=secret-key")
 
 
-def status_error(status_code: int) -> httpx.HTTPStatusError:
-    """Build an HTTPStatusError carrying a request with an API key."""
-    return httpx.HTTPStatusError("boom", request=REQUEST, response=httpx.Response(status_code=status_code, request=REQUEST))
+def status_error(status_code: int) -> PubAnalyzerError:
+    """Build the error a status answered to a request with an API key ends up as."""
+    return translate_http_error(
+        httpx.HTTPStatusError("boom", request=REQUEST, response=httpx.Response(status_code=status_code, request=REQUEST))
+    )
 
 
 @pytest.mark.parametrize(
@@ -39,9 +43,15 @@ def test_other_failures_keep_the_generic_message() -> None:
 
 def test_transport_failures_are_reported() -> None:
     """A connection failure is explained rather than crashing the worker."""
-    message = build_report_error_message(httpx.ConnectError("no route to host"))
+    message = build_report_error_message(translate_http_error(httpx.ConnectError("no route to host")))
 
     assert "could not be reached" in message
+    assert "no route to host" in message
+
+
+def test_configuration_failures_are_reported_as_they_are() -> None:
+    """A broken configuration file names itself, with nothing about OpenAlex."""
+    assert build_report_error_message(ConfigError("The configuration file is broken.")) == "The configuration file is broken."
 
 
 @pytest.mark.parametrize(
@@ -51,7 +61,7 @@ def test_transport_failures_are_reported() -> None:
         pytest.param(status_error(httpx.codes.INTERNAL_SERVER_ERROR), id="server-error"),
     ],
 )
-def test_messages_never_leak_the_api_key(exc: httpx.HTTPStatusError) -> None:
+def test_messages_never_leak_the_api_key(exc: PubAnalyzerError) -> None:
     """The key rides on the request URL, so it must be scrubbed before display."""
     message = build_report_error_message(exc)
 

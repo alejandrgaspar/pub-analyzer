@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -11,6 +11,7 @@ import pytest
 from textual.pilot import Pilot
 from textual.widgets import Button, Checkbox, Collapsible
 
+from pub_analyzer import AsyncPubAnalyzer, DateRange
 from pub_analyzer.main import PubAnalyzerApp
 from pub_analyzer.models.report import AuthorReport, InstitutionReport
 from pub_analyzer.widgets.author.core import AuthorSummaryWidget
@@ -139,7 +140,7 @@ async def test_report_is_built_with_the_chosen_dates(entity: Entity, monkeypatch
     """Make Report passes the publication dates to the report builder, then shows the report."""
     report = entity.make_report()
     build_report = AsyncMock(return_value=report)
-    monkeypatch.setattr(core, f"make_{entity.name}_report", build_report)
+    monkeypatch.setattr(AsyncPubAnalyzer, f"{entity.name}_report", build_report)
 
     with openalex_returning(entity):
         async with PubAnalyzerApp().run_test(size=(140, 70)) as pilot:
@@ -160,7 +161,7 @@ async def test_report_is_built_with_the_chosen_dates(entity: Entity, monkeypatch
 
     # Only the publication dates were filtered.
     build_report.assert_awaited_once()
-    arguments = build_report.call_args.kwargs
-    assert arguments[entity.name].display_name == entity.details["display_name"]
-    assert (arguments["pub_from_date"], arguments["pub_to_date"]) == (datetime(2020, 1, 1), datetime(2020, 12, 31))
-    assert (arguments["cited_from_date"], arguments["cited_to_date"]) == (None, None)
+    (built_for,) = build_report.call_args.args
+    assert built_for.display_name == entity.details["display_name"]
+    assert build_report.call_args.kwargs["published"] == DateRange(start=date(2020, 1, 1), end=date(2020, 12, 31))
+    assert build_report.call_args.kwargs["cited"] is None

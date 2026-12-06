@@ -2,18 +2,16 @@
 
 from enum import Enum
 
-import httpx2
-from pydantic import TypeAdapter
 from textual import on
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import Static
 
-from pub_analyzer.models.author import AuthorResult
-from pub_analyzer.models.institution import InstitutionResult
+from pub_analyzer.errors import PubAnalyzerError
 from pub_analyzer.widgets.common import Input, Select
+from pub_analyzer.widgets.common.client import get_client
 
-from .results import AuthorResultWidget, InstitutionResultWidget
+from .results import AuthorResultWidget, InstitutionResultWidget, ResultWidget
 
 
 class SearchBar(Input):
@@ -23,50 +21,45 @@ class SearchBar(Input):
 class FinderWidget(Static):
     """Search in Open Alex API as-you-type Widget."""
 
-    class OpenAlexEndPoint(Enum):
-        """OpenAlex Endpoints."""
+    class Entity(Enum):
+        """Kinds of entity that can be searched."""
 
-        AUTHOR = "https://api.openalex.org/autocomplete/authors?author_hint=institution"
-        INSTITUTION = "https://api.openalex.org/autocomplete/institutions?"
+        AUTHOR = "author"
+        INSTITUTION = "institution"
 
-    class EntityTypeSelector(Select[OpenAlexEndPoint]):
+    class EntityTypeSelector(Select[Entity]):
         """Entity_type Selector."""
 
-    def __init__(self, url: OpenAlexEndPoint = OpenAlexEndPoint.AUTHOR) -> None:
-        self.url = url
+    def __init__(self, entity: Entity = Entity.AUTHOR) -> None:
+        self.entity = entity
         super().__init__()
 
     def compose(self) -> ComposeResult:
         """Generate an input field and displays the results."""
-        entity_options = [(name.title(), endpoint) for name, endpoint in self.OpenAlexEndPoint.__members__.items()]
+        entity_options = [(name.title(), entity) for name, entity in self.Entity.__members__.items()]
 
         with Horizontal(classes="searchbar-container"):
             yield SearchBar(placeholder="Search author")
-            yield self.EntityTypeSelector(options=entity_options, value=self.OpenAlexEndPoint.AUTHOR, allow_blank=False)
+            yield self.EntityTypeSelector(options=entity_options, value=self.Entity.AUTHOR, allow_blank=False)
         yield VerticalScroll(id="results-container")
 
     async def lookup(self, input: str) -> None:
         """Search in OpenAlex API."""
-        async with httpx2.AsyncClient() as client:
-            url = self.url.value + f"&q={input}"
-            response = (await client.get(url)).json().get("results")
+        client = get_client(self)
+        results: list[ResultWidget]
+        try:
+            if self.entity is self.Entity.INSTITUTION:
+                results = [InstitutionResultWidget(result) for result in await client.search_institutions(input)]
+            else:
+                results = [AuthorResultWidget(result) for result in await client.search_authors(input)]
+        except PubAnalyzerError as exc:
+            self.app.notify(title="Search failed!", message=str(exc), severity="error", timeout=20.0)
+            return
 
         if input == self.query_one(Input).value:
             # Clear the results
             await self.query("#results-container > *").remove()
-
-            match self.url:
-                case self.OpenAlexEndPoint.AUTHOR:
-                    author_results: list[AuthorResult] = TypeAdapter(list[AuthorResult]).validate_python(response)
-                    for author_result in author_results:
-                        await self.query_one("#results-container").mount(AuthorResultWidget(author_result))
-                    return
-
-                case self.OpenAlexEndPoint.INSTITUTION:
-                    institution_results: list[InstitutionResult] = TypeAdapter(list[InstitutionResult]).validate_python(response)
-                    for institution_result in institution_results:
-                        await self.query_one("#results-container").mount(InstitutionResultWidget(institution_result))
-                    return
+            await self.query_one("#results-container").mount_all(results)
 
     @on(Input.Changed)
     async def on_type(self, event: Input.Changed) -> None:
@@ -83,14 +76,11 @@ class FinderWidget(Static):
         """Change entity endpoint."""
         search_bar = self.query_one(SearchBar)
         match event.value:
-            case self.OpenAlexEndPoint.AUTHOR:
-                self.url = self.OpenAlexEndPoint.AUTHOR
-                search_bar.placeholder = "Search author"
-            case self.OpenAlexEndPoint.INSTITUTION:
-                self.url = self.OpenAlexEndPoint.INSTITUTION
+            case self.Entity.INSTITUTION:
+                self.entity = self.Entity.INSTITUTION
                 search_bar.placeholder = "Search institution"
             case _:
-                self.url = self.OpenAlexEndPoint.AUTHOR
+                self.entity = self.Entity.AUTHOR
                 search_bar.placeholder = "Search author"
 
         search_bar.value = ""

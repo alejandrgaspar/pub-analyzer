@@ -69,3 +69,24 @@ def test_build_cited_by_url_with_dates() -> None:
 def test_build_source_url() -> None:
     """Test build_source_url function."""
     assert urls.build_source_url("S0") == "https://api.openalex.org/sources/S0"
+
+
+def test_build_author_and_institution_urls() -> None:
+    """Single entities are read from their own endpoints."""
+    assert urls.build_author_url("A1") == "https://api.openalex.org/authors/A1"
+    assert urls.build_institution_url("I1") == "https://api.openalex.org/institutions/I1"
+
+
+def test_build_search_urls_encode_the_query() -> None:
+    """Characters with a meaning in URLs stay part of the query."""
+    assert urls.build_author_search_url("Molina & co #1") == (
+        "https://api.openalex.org/autocomplete/authors?author_hint=institution&q=Molina+%26+co+%231"
+    )
+    assert urls.build_institution_search_url("Colima?") == "https://api.openalex.org/autocomplete/institutions?q=Colima%3F"
+
+
+def test_dates_may_be_plain_dates() -> None:
+    """A date works as well as a datetime."""
+    from_date = urls.FromDate(datetime.date(2020, 1, 2))
+
+    assert urls.build_publication_date_filters(from_date, None) == ",from_publication_date:2020-01-02"

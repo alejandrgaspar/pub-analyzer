@@ -12,6 +12,7 @@ from textual.logging import TextualHandler
 from textual.theme import Theme
 from textual.widgets import Footer
 
+from pub_analyzer.api import AsyncPubAnalyzer
 from pub_analyzer.widgets.body import Body
 
 PUB_ANALYZER_THEME = Theme(
@@ -62,6 +63,13 @@ class PubAnalyzerApp(App[DOMNode]):
         super().__init__()
         self.register_theme(PUB_ANALYZER_THEME)
         self.theme = PUB_ANALYZER_THEME.name
+
+        self.pub_analyzer = AsyncPubAnalyzer()
+        """Client every widget reaches OpenAlex through, sharing one request budget."""
+
+    async def on_unmount(self) -> None:
+        """Close the OpenAlex client once every widget is gone."""
+        await self.pub_analyzer.aclose()
 
     def compose(self) -> ComposeResult:
         """Create child widgets for the app."""

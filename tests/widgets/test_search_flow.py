@@ -21,7 +21,7 @@ from pub_analyzer.widgets.search.results import ResultWidget
 from tests import http_mock
 from tests.data.author import AUTHOR, AUTHOR_OPEN_ALEX_ID, AUTHOR_RESULT, AUTHOR_RESULT_OBJECT
 from tests.data.institution import INSTITUTION, INSTITUTION_OPEN_ALEX_ID, INSTITUTION_RESULT, INSTITUTION_RESULT_OBJECT
-from tests.widgets.helpers import page_title, wait_for_workers
+from tests.widgets.helpers import page_title, spy_on_notifications, wait_for_workers
 
 
 def autocomplete_url(entity: str) -> str:
@@ -145,6 +145,75 @@ async def test_choosing_a_result_opens_its_summary(
             counts_by_year = summary.query_one(table_type).query_one(Static).content
             assert isinstance(counts_by_year, Table)
             assert counts_by_year.row_count == len(details["counts_by_year"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ["make_result", "details_url", "summary_type", "title"],
+    [
+        pytest.param(
+            lambda: AuthorResultWidget(AUTHOR_RESULT_OBJECT),
+            f"https://api.openalex.org/authors/{AUTHOR_OPEN_ALEX_ID}",
+            AuthorSummaryWidget,
+            "Error loading author!",
+            id="author",
+        ),
+        pytest.param(
+            lambda: InstitutionResultWidget(INSTITUTION_RESULT_OBJECT),
+            f"https://api.openalex.org/institutions/{INSTITUTION_OPEN_ALEX_ID}",
+            InstitutionSummaryWidget,
+            "Error loading institution!",
+            id="institution",
+        ),
+    ],
+)
+async def test_a_summary_that_cannot_load_explains_the_error(
+    make_result: Callable[[], ResultWidget],
+    details_url: str,
+    summary_type: type[SummaryWidget],
+    title: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When OpenAlex has no details for a result, the summary stops loading and the error is shown."""
+    result = make_result()
+    app = PubAnalyzerApp()
+    notify = spy_on_notifications(app, monkeypatch)
+
+    with http_mock.mock() as openalex:
+        openalex.get(details_url).mock(return_value=httpx.Response(404))
+
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.app.query_one("#results-container").mount(result)
+            await pilot.pause()
+            assert await pilot.click(result.query_one(Button))
+            await wait_for_workers(pilot)
+
+            assert not pilot.app.query_one(summary_type).loading
+
+    notify.assert_called_once()
+    assert notify.call_args.kwargs["title"] == title
+    assert notify.call_args.kwargs["severity"] == "error"
+    assert details_url in notify.call_args.kwargs["message"]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_search_explains_the_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A search OpenAlex rejects shows the error, instead of closing the app."""
+    app = PubAnalyzerApp()
+    notify = spy_on_notifications(app, monkeypatch)
+
+    with http_mock.mock() as openalex:
+        openalex.get(url__startswith=autocomplete_url("author")).mock(return_value=httpx.Response(401))
+
+        async with app.run_test(size=(120, 40)) as pilot:
+            assert await pilot.click(SearchBar)
+            await type_in_search(pilot, "m")
+
+            assert result_names(pilot) == []
+
+    notify.assert_called_once()
+    assert notify.call_args.kwargs["title"] == "Search failed!"
+    assert notify.call_args.kwargs["severity"] == "error"
 
 
 @pytest.mark.asyncio

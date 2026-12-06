@@ -8,7 +8,7 @@ from typing import Any, NamedTuple, TypeVar
 import httpx2
 
 from pub_analyzer.internal import identifier
-from pub_analyzer.internal.openalex.client import OpenAlexClient, create_client
+from pub_analyzer.internal.openalex.client import MAX_CONCURRENT_REQUESTS, OpenAlexClient, create_client
 from pub_analyzer.internal.openalex.urls import (
     AUTHOR_FILTER_KEY,
     INSTITUTION_FILTER_KEY,
@@ -41,13 +41,6 @@ ProfileT = TypeVar("ProfileT")
 
 ResultT = TypeVar("ResultT")
 """Whatever one concurrent step of a report produces."""
-
-MAX_CONCURRENT_REQUESTS = 10
-"""How many requests of a report may be in flight at once.
-
-The rate limiter still decides the pace; this only bounds how many connections and
-pending responses are held open while waiting for it.
-"""
 
 
 class _ProgressCounter:
@@ -129,17 +122,18 @@ class _ReportParts(NamedTuple):
     counts_by_year: list[aggregate.YearCount]
 
 
-def _get_profiles_keys(profiles: Sequence[ProfileT], get_id: Callable[[ProfileT], str]) -> list[str]:
+def _get_profiles_keys(profiles: Sequence[ProfileT | str], get_id: Callable[[ProfileT], str]) -> list[str]:
     """Extract the OpenAlex key of every profile a report covers.
 
     Args:
         profiles: Main OpenAlex profile followed by the extra profiles whose works are attached.
+            A profile may also be given by its OpenAlex key alone.
         get_id: Extracts the OpenAlex key from a profile.
 
     Returns:
         List of OpenAlex Keys.
     """
-    return [get_id(profile) for profile in profiles]
+    return [profile if isinstance(profile, str) else get_id(profile) for profile in profiles]
 
 
 async def _get_citing_works(
@@ -238,6 +232,38 @@ async def _get_sources(client: OpenAlexClient, works: list[Work], on_progress: P
     return [source for source in retrieved if source is not None]
 
 
+async def _gather_report_data(
+    client: OpenAlexClient,
+    url: str,
+    cited_from_date: FromDate | None,
+    cited_to_date: ToDate | None,
+    on_progress: ProgressCallback,
+) -> tuple[list[Work], list[WorkReport], list[Source]]:
+    """Retrieve the works of a report, their citations and their sources.
+
+    Args:
+        client: Client used to reach the OpenAlex API.
+        url: URL listing the works of the report.
+        cited_from_date: Filter citing works published from this date.
+        cited_to_date: Filter citing works published up to this date.
+        on_progress: Called as the report advances.
+
+    Returns:
+        The works, one report per work, and the sources hosting them.
+
+    Raises:
+        httpx2.HTTPStatusError: One response from OpenAlex API had an error HTTP status of 4xx or 5xx.
+    """
+    # How many works there are is only known once the listing comes back.
+    on_progress(ReportProgress(stage=ReportStage.works))
+    works = await client.get_works(url)
+
+    works_reports = await _get_works_reports(client, works, cited_from_date, cited_to_date, on_progress)
+    sources = await _get_sources(client, works, on_progress)
+
+    return works, works_reports, sources
+
+
 async def _build_report(
     filter_key: str,
     entity_keys: Sequence[str],
@@ -246,6 +272,7 @@ async def _build_report(
     cited_from_date: FromDate | None,
     cited_to_date: ToDate | None,
     on_progress: ProgressCallback,
+    client: OpenAlexClient | None = None,
 ) -> _ReportParts:
     """Retrieve everything a report needs and summarize it.
 
@@ -261,6 +288,9 @@ async def _build_report(
 
         on_progress: Called as the report advances.
 
+        client: Client used to reach the OpenAlex API. When `None`, the report opens a
+            client of its own and closes it when done.
+
     Returns:
         The parts every report Model is assembled from.
 
@@ -269,15 +299,12 @@ async def _build_report(
     """
     url = build_works_url(filter_key=filter_key, entity_keys=entity_keys, from_date=pub_from_date, to_date=pub_to_date)
 
-    async with create_client() as http_client:
-        client = OpenAlexClient(http_client)
-
-        # How many works there are is only known once the listing comes back.
-        on_progress(ReportProgress(stage=ReportStage.works))
-        works = await client.get_works(url)
-
-        works_reports = await _get_works_reports(client, works, cited_from_date, cited_to_date, on_progress)
-        sources = await _get_sources(client, works, on_progress)
+    if client is not None:
+        works, works_reports, sources = await _gather_report_data(client, url, cited_from_date, cited_to_date, on_progress)
+    else:
+        async with create_client() as http_client:
+            own_client = OpenAlexClient(http_client)
+            works, works_reports, sources = await _gather_report_data(own_client, url, cited_from_date, cited_to_date, on_progress)
 
     return _ReportParts(
         works=works_reports,
@@ -291,18 +318,19 @@ async def _build_report(
 
 async def make_author_report(
     author: Author,
-    extra_profiles: list[Author | AuthorResult | DehydratedAuthor] | None = None,
+    extra_profiles: Sequence[Author | AuthorResult | DehydratedAuthor | str] | None = None,
     pub_from_date: FromDate | None = None,
     pub_to_date: ToDate | None = None,
     cited_from_date: FromDate | None = None,
     cited_to_date: ToDate | None = None,
     on_progress: ProgressCallback = ignore_progress,
+    client: OpenAlexClient | None = None,
 ) -> AuthorReport:
     """Make a scientific production report by Author.
 
     Args:
         author: Author to whom the report is generated.
-        extra_profiles: List of author profiles whose works will be attached.
+        extra_profiles: Author profiles, or their OpenAlex keys, whose works will be attached.
 
         pub_from_date: Filter works published from this date.
         pub_to_date: Filter works published up to this date.
@@ -311,6 +339,9 @@ async def make_author_report(
         cited_to_date: Filter works that cite the author, published up to this date.
 
         on_progress: Called as the report advances, to follow a long running report.
+
+        client: Client used to reach the OpenAlex API. When `None`, the report opens a
+            client of its own and closes it when done.
 
     Returns:
         Author's scientific production report Model.
@@ -322,7 +353,7 @@ async def make_author_report(
         The Author in the report carries the year counts observed while building it, which
         respect the date filters applied. The Author passed in is left untouched.
     """
-    profiles: list[Author | AuthorResult | DehydratedAuthor] = [author, *(extra_profiles or [])]
+    profiles: list[Author | AuthorResult | DehydratedAuthor | str] = [author, *(extra_profiles or [])]
 
     parts = await _build_report(
         filter_key=AUTHOR_FILTER_KEY,
@@ -332,6 +363,7 @@ async def make_author_report(
         cited_from_date=cited_from_date,
         cited_to_date=cited_to_date,
         on_progress=on_progress,
+        client=client,
     )
 
     counts_by_year = [AuthorYearCount(**counts._asdict()) for counts in parts.counts_by_year]
@@ -348,18 +380,19 @@ async def make_author_report(
 
 async def make_institution_report(
     institution: Institution,
-    extra_profiles: list[Institution | InstitutionResult | DehydratedInstitution] | None = None,
+    extra_profiles: Sequence[Institution | InstitutionResult | DehydratedInstitution | str] | None = None,
     pub_from_date: FromDate | None = None,
     pub_to_date: ToDate | None = None,
     cited_from_date: FromDate | None = None,
     cited_to_date: ToDate | None = None,
     on_progress: ProgressCallback = ignore_progress,
+    client: OpenAlexClient | None = None,
 ) -> InstitutionReport:
     """Make a scientific production report by Institution.
 
     Args:
         institution: Institution to which the report is generated.
-        extra_profiles: List of institutions profiles whose works will be attached.
+        extra_profiles: Institution profiles, or their OpenAlex keys, whose works will be attached.
 
         pub_from_date: Filter works published from this date.
         pub_to_date: Filter works published up to this date.
@@ -368,6 +401,9 @@ async def make_institution_report(
         cited_to_date: Filter works that cite the institution, published up to this date.
 
         on_progress: Called as the report advances, to follow a long running report.
+
+        client: Client used to reach the OpenAlex API. When `None`, the report opens a
+            client of its own and closes it when done.
 
     Returns:
         Institution's scientific production report Model.
@@ -379,7 +415,7 @@ async def make_institution_report(
         The Institution in the report carries the year counts observed while building it,
         which respect the date filters applied. The Institution passed in is left untouched.
     """
-    profiles: list[Institution | InstitutionResult | DehydratedInstitution] = [institution, *(extra_profiles or [])]
+    profiles: list[Institution | InstitutionResult | DehydratedInstitution | str] = [institution, *(extra_profiles or [])]
 
     parts = await _build_report(
         filter_key=INSTITUTION_FILTER_KEY,
@@ -389,6 +425,7 @@ async def make_institution_report(
         cited_from_date=cited_from_date,
         cited_to_date=cited_to_date,
         on_progress=on_progress,
+        client=client,
     )
 
     counts_by_year = [InstitutionYearCount(**counts._asdict()) for counts in parts.counts_by_year]

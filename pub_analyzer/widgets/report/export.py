@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Label
 
-from pub_analyzer.internal.render import render_report
+from pub_analyzer.files import render_pdf, save_report
 from pub_analyzer.models.report import AuthorReport, InstitutionReport
 from pub_analyzer.widgets.common import FileSystemSelector, Input, Select
 
@@ -64,10 +64,10 @@ class ExportReportPane(VerticalScroll):
         """Export report."""
         match file_type:
             case self.ExportFileType.JSON:
-                with open(file_path, mode="w", encoding="utf-8") as file:
-                    file.write(self.report.model_dump_json(indent=2, by_alias=True))
-            case self.ExportFileType.PDF:
-                render_report(report=self.report, file_path=file_path)
+                save_report(self.report, file_path)
+            case self.ExportFileType.PDF if isinstance(self.report, AuthorReport):
+                # The file type selector only offers PDF for author reports.
+                render_pdf(self.report, file_path)
 
         self.app.call_from_thread(
             self.app.notify,

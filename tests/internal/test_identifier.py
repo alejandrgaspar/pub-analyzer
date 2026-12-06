@@ -2,7 +2,14 @@
 
 import pytest
 
-from pub_analyzer.internal.identifier import get_author_id, get_institution_id, get_source_id, get_work_id
+from pub_analyzer.internal.identifier import (
+    get_author_id,
+    get_institution_id,
+    get_source_id,
+    get_work_id,
+    parse_author_key,
+    parse_institution_key,
+)
 from pub_analyzer.models.author import Author, AuthorResult, DehydratedAuthor
 from pub_analyzer.models.institution import DehydratedInstitution, Institution, InstitutionResult
 from pub_analyzer.models.source import DehydratedSource, Source
@@ -46,3 +53,42 @@ def test_get_source_id(model_input: Source | DehydratedSource) -> None:
 def test_key_is_the_last_segment_of_the_path(openalex_id: str, key: str) -> None:
     """The key is the last segment of the path of the ID, and an ID without a path has none."""
     assert get_author_id(DehydratedAuthor(id=openalex_id)) == key
+
+
+@pytest.mark.parametrize(
+    "openalex_id",
+    [
+        pytest.param("A5015201707", id="key"),
+        pytest.param("a5015201707", id="lower-case"),
+        pytest.param("  A5015201707\n", id="surrounding-spaces"),
+        pytest.param("https://openalex.org/A5015201707", id="url"),
+        pytest.param("https://api.openalex.org/authors/A5015201707", id="api-url"),
+    ],
+)
+def test_parse_author_key(openalex_id: str) -> None:
+    """Keys and URLs, as people copy them, all name the same author."""
+    assert parse_author_key(openalex_id) == "A5015201707"
+
+
+@pytest.mark.parametrize(
+    "openalex_id",
+    [
+        pytest.param("I916541031", id="institution-key"),
+        pytest.param("", id="empty"),
+        pytest.param("https://openalex.org/", id="no-key"),
+        pytest.param("A12x", id="not-a-number"),
+        pytest.param("Mario Molina", id="a-name"),
+    ],
+)
+def test_parse_author_key_refuses_what_is_not_an_author_id(openalex_id: str) -> None:
+    """Anything but an author ID is refused, with an example of one."""
+    with pytest.raises(ValueError, match="like 'A123456789'"):
+        parse_author_key(openalex_id)
+
+
+def test_parse_institution_key() -> None:
+    """Institution IDs are read like author IDs, with their own prefix."""
+    assert parse_institution_key("https://openalex.org/i916541031") == "I916541031"
+
+    with pytest.raises(ValueError, match="institution"):
+        parse_institution_key("A5015201707")

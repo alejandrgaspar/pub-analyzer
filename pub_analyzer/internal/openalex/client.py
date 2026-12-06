@@ -8,14 +8,24 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx2
+from pydantic import TypeAdapter
 
 from pub_analyzer.internal.config import ENV_PREFIX, load_settings
 from pub_analyzer.internal.limiter import RateLimiter
 from pub_analyzer.internal.openalex.parsing import get_valid_works, validate_works
+from pub_analyzer.models.author import Author, AuthorResult
+from pub_analyzer.models.institution import Institution, InstitutionResult
 from pub_analyzer.models.source import Source
 from pub_analyzer.models.work import Work
 
 logger = logging.getLogger(__name__)
+
+MAX_CONCURRENT_REQUESTS = 10
+"""How many requests may be in flight at once.
+
+The rate limiter still decides the pace; this only bounds how many connections and
+pending responses are held open while waiting for it.
+"""
 
 REQUEST_RATE_PER_SECOND = 20
 """The OpenAlex API allows a maximum of 100 requests per second. We stay well below that,
@@ -47,16 +57,6 @@ RETRYABLE_STATUS_CODES = frozenset(
     }
 )
 """Statuses worth attempting again. Every other error status fails immediately."""
-
-AUTHENTICATION_STATUS_CODES = frozenset(
-    {
-        httpx2.codes.UNAUTHORIZED,
-        httpx2.codes.FORBIDDEN,
-        httpx2.codes.CONFLICT,
-        httpx2.codes.TOO_MANY_REQUESTS,
-    }
-)
-"""Statuses OpenAlex answers with when a key is missing, rejected, or out of credits."""
 
 API_KEY_ENV_VAR = f"{ENV_PREFIX}API_KEY"
 """Environment variable holding the OpenAlex API key, taking precedence over the config file."""
@@ -123,13 +123,16 @@ def build_user_agent() -> str:
     return f"pub-analyzer/{package_version} (+{PROJECT_URL})"
 
 
-def create_client() -> httpx2.AsyncClient:
-    """Create the HTTPX2 client used for every request of a report.
+def create_client(timeout: httpx2.Timeout = DEFAULT_TIMEOUT) -> httpx2.AsyncClient:
+    """Create the HTTPX2 client used for every request to OpenAlex.
+
+    Args:
+        timeout: How long a single request may take.
 
     Returns:
         Asynchronous client, configured with a timeout and an identifying User-Agent.
     """
-    return httpx2.AsyncClient(http2=True, timeout=DEFAULT_TIMEOUT, headers={"User-Agent": build_user_agent()})
+    return httpx2.AsyncClient(http2=True, timeout=timeout, headers={"User-Agent": build_user_agent()})
 
 
 def _parse_retry_after(response: httpx2.Response) -> float | None:
@@ -156,7 +159,12 @@ class OpenAlexClient:
     """Reads entities from the OpenAlex API, retrying transient failures.
 
     Wraps an HTTPX2 client with the rate limiting, pagination and retry behaviour every
-    OpenAlex call in a report needs.
+    OpenAlex call needs.
+
+    Info:
+        Building one is cheap. Several clients sharing the same HTTPX2 client, limiter and
+        concurrency semaphore share one connection pool and one request budget, however many
+        operations run at once.
     """
 
     def __init__(
@@ -166,12 +174,14 @@ class OpenAlexClient:
         max_attempts: int = MAX_ATTEMPTS,
         initial_backoff: float = INITIAL_BACKOFF_SECONDS,
         api_key: str | None = None,
+        concurrency: asyncio.Semaphore | None = None,
     ) -> None:
         self.client = client
         self.limiter = limiter if limiter is not None else RateLimiter(rate=REQUEST_RATE_PER_SECOND, per_second=1.0)
         self.max_attempts = max_attempts
         self.initial_backoff = initial_backoff
         self.api_key = api_key if api_key is not None else get_api_key()
+        self.concurrency = concurrency if concurrency is not None else asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
     def _authenticated_url(self, url: str) -> str:
         """Attach the API key to a URL.
@@ -232,9 +242,11 @@ class OpenAlexClient:
         for attempt in range(1, self.max_attempts + 1):
             retry_after: float | None = None
 
-            await self.limiter.acquire()
             try:
-                response = await self.client.get(url=request_url, follow_redirects=True)
+                # The slot is held only while the request is in flight, never while backing off.
+                async with self.concurrency:
+                    await self.limiter.acquire()
+                    response = await self.client.get(url=request_url, follow_redirects=True)
             except httpx2.TransportError as exc:
                 last_error = exc
                 logger.warning(f"Request to {url} failed [{attempt}/{self.max_attempts}]: {exc}")
@@ -310,3 +322,69 @@ class OpenAlexClient:
             logger.warning(f"Discarted source homepage url: {url}")
 
         return Source(**json_response)
+
+    async def get_author(self, url: str) -> Author:
+        """Get a single author.
+
+        Args:
+            url: URL of the author.
+
+        Returns:
+            Author Model.
+
+        Raises:
+            httpx2.HTTPStatusError: A response from the OpenAlex API had an error status.
+            httpx2.TransportError: A request kept failing to reach the API.
+        """
+        return Author.model_validate(await self.get_json(url))
+
+    async def get_institution(self, url: str) -> Institution:
+        """Get a single institution.
+
+        Args:
+            url: URL of the institution.
+
+        Returns:
+            Institution Model.
+
+        Raises:
+            httpx2.HTTPStatusError: A response from the OpenAlex API had an error status.
+            httpx2.TransportError: A request kept failing to reach the API.
+        """
+        return Institution.model_validate(await self.get_json(url))
+
+    async def search_authors(self, url: str) -> list[AuthorResult]:
+        """Get the authors an autocomplete URL finds.
+
+        Args:
+            url: Autocomplete URL of authors.
+
+        Returns:
+            Matching authors, best match first.
+
+        Raises:
+            httpx2.HTTPStatusError: A response from the OpenAlex API had an error status.
+            httpx2.TransportError: A request kept failing to reach the API.
+        """
+        json_response = await self.get_json(url)
+        return _AUTHOR_RESULTS.validate_python(json_response.get("results") or [])
+
+    async def search_institutions(self, url: str) -> list[InstitutionResult]:
+        """Get the institutions an autocomplete URL finds.
+
+        Args:
+            url: Autocomplete URL of institutions.
+
+        Returns:
+            Matching institutions, best match first.
+
+        Raises:
+            httpx2.HTTPStatusError: A response from the OpenAlex API had an error status.
+            httpx2.TransportError: A request kept failing to reach the API.
+        """
+        json_response = await self.get_json(url)
+        return _INSTITUTION_RESULTS.validate_python(json_response.get("results") or [])
+
+
+_AUTHOR_RESULTS = TypeAdapter(list[AuthorResult])
+_INSTITUTION_RESULTS = TypeAdapter(list[InstitutionResult])
