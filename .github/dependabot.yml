@@ -21,6 +21,8 @@ updates:
         dependency-type: "development"
         exclude-patterns:
           - "mkdocs*"
+          - "zensical*"
       docs-dependencies:
         patterns:
           - "mkdocs*"
+          - "zensical*"

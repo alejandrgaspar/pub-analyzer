@@ -34,10 +34,10 @@ coverage-offline:
 		--ignore=tests/internal/test_make_report.py
 
 docs-serve:
-	$(run) mkdocs serve --livereload
+	$(run) zensical serve
 
 docs-clean-screenshot-cache:
 	rm -rf .screenshot_cache
 
 docs-build: docs-clean-screenshot-cache
-	$(run) mkdocs build
+	$(run) zensical build --clean

@@ -1,0 +1,121 @@
+# Site config
+[project]
+site_name = "Pub Analyzer"
+
+site_author = "Alejandro Gaspar"
+site_description = "Pub Analyzer is a text user interface (TUI), written in python, which automates the generation of scientific production reports using OpenAlex"
+
+repo_url = "https://github.com/alejandrgaspar/pub-analyzer"
+site_url = "https://pub-analyzer.com/"
+
+copyright = "Copyright &copy; Alejandro Gaspar."
+
+watch = ["pub_analyzer"]
+
+extra_css = ["assets/css/custom.css"]
+
+# Nav paths
+nav = [
+  { "Introduction" = [
+    "index.md",
+    "getting_started.md",
+    "acknowledgement.md",
+    "help.md",
+  ] },
+  { "User Guide" = [
+    "user/index.md",
+  ] },
+  { "Dev Guide" = [
+    "dev/index.md",
+  ] },
+  { "API" = [
+    { "Internal" = [
+      "api/internal/identifier.md",
+      "api/internal/render.md",
+      "api/internal/report.md",
+    ] },
+    { "Models" = [
+      "api/models/author.md",
+      "api/models/institution.md",
+      "api/models/report.md",
+      "api/models/source.md",
+      "api/models/topic.md",
+      "api/models/work.md",
+    ] },
+  ] },
+  { "Roadmap" = [
+    "roadmap/index.md",
+  ] },
+  { "Author's website" = "https://gaspar.land" },
+]
+
+# Theme config
+[project.theme]
+# "classic" keeps the Material for MkDocs look; switch to "modern" for Zensical's new design.
+variant = "classic"
+custom_dir = "docs/overrides"
+features = [
+  "content.code.annotate",
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "toc.follow",
+]
+
+[project.theme.icon]
+logo = "fontawesome/solid/book"
+admonition.example = "simple/python"
+
+[project.theme.palette]
+primary = "pink"
+accent = "pink"
+
+# Social links
+[[project.extra.social]]
+icon = "material/web"
+link = "https://gaspar.land/"
+name = "Author web page"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/alejandrgaspar/pub-analyzer"
+name = "Pub Analyzer on github"
+
+[[project.extra.social]]
+icon = "simple/python"
+link = "https://pypi.org/project/pub-analyzer/"
+name = "Pub Analyzer on pypi"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+codehilite = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.superfences.custom_fences = [
+  { name = "textual", class = "textual", format = "textual._doc.format_svg" },
+]
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tabbed.alternate_style = true
+
+# Plugins
+[project.plugins]
+search = {}
+autorefs = {}
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+separate_signature = true
+show_root_toc_entry = false
+show_signature_annotations = true
+signature_crossrefs = true

@@ -24,7 +24,7 @@ __pycache__
 .coverage
 htmlcov/
 
-# MkDocs documentation
+# Zensical documentation
 /site
 
 # Textual Screenshots

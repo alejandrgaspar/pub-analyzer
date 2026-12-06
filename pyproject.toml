@@ -65,10 +65,9 @@ dev = [
 [project.optional-dependencies]
 
 docs = [
-    "mkdocs==1.6.1",
-    "mkdocs-material==9.7.6",
-    "mkdocstrings[python]==1.0.4",
-    "mkdocstrings-python==2.0.5",
+    "zensical==0.1.1",
+    "mkdocstrings[python]==1.0.8",
+    "mkdocstrings-python==2.0.11",
 ]
 
 [tool.uv.build-backend]

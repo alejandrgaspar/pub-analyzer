@@ -1,4 +1,4 @@
-"""Guard the private Textual formatter used by the MkDocs getting-started page."""
+"""Guard the private Textual formatter used by the getting-started page of the docs."""
 
 from pathlib import Path
 from xml.etree import ElementTree
