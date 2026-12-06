@@ -29,10 +29,10 @@ classifiers = [
 
 dependencies = [
     "textual==8.2.8",
-    "httpx2[http2]==2.14.0",
-    "pydantic==2.14.3",
-    "pydantic-settings==2.16.2",
-    "typst==0.13.2",
+    "httpx2[http2]==2.17.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
+    "typst==0.15.2",
     "tomli-w==1.2.0",
 ]
 
@@ -65,7 +65,7 @@ dev = [
 [project.optional-dependencies]
 
 docs = [
-    "zensical==0.1.1",
+    "zensical==0.1.5",
     "mkdocstrings[python]==1.0.8",
     "mkdocstrings-python==2.0.11",
 ]
