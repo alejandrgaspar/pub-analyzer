@@ -3,12 +3,13 @@
 Thanks for giving us a chance :partying_face:. To get started, you need a minimum knowledge of the terminal to install and launch the application. Don't worry, it's actually very simple. If you think you need to review some concepts, we recommend that you read this [first steps guide](https://realpython.com/terminal-commands/){target=_blank} from Real Python.
 
 ## Requirements
-Pub Analyzer requires **Python 3.11 or later** (If you can choose, we always recommend the [newest version of Python](https://www.python.org/downloads/){target=_blank} available). If you use a linux distribution with a system-dependent version of Python like Ubuntu that currently uses Python 3.8, you can use [pyenv](https://github.com/pyenv/pyenv){target=_blank}.
+
+Pub Analyzer requires **Python 3.11 or later**. You can download Python from [python.org](https://www.python.org/downloads/){target=_blank}. If you don't have Python, or your system has an older version, we recommend installing Pub Analyzer with [uv](https://docs.astral.sh/uv/){target=_blank} instead. It downloads a suitable version of Python for you, separate from your system's Python. See the uv option under [Installation](#installation).
 
 !!! warning "For Windows users: `The term 'pip' is not recognized as the name of a cmdlet, function...`"
-    A large number of users have written to us that they cannot install pub-analyzer due to this error. The error occurs because the **Add Python to PATH** option was not selected during the Python installation process.
+    This error can occur when Python was installed without selecting **Add Python to PATH**.
 
-    :wrench: **Quick Fix:** Reinstall Python and during installation, make sure to check the box labelled as **Add Python to PATH**. [More Info](https://docs.python.org/3/using/windows.html#:~:text=On%20the%20first%20page%20of,pip%20for%20the%20package%20installer.){target=_blank}.
+    :wrench: **Quick fix:** Reinstall Python and select **Add Python to PATH** during installation. See the [Python installation guide](https://docs.python.org/3/using/windows.html#:~:text=On%20the%20first%20page%20of,pip%20for%20the%20package%20installer.){target=_blank} for details.
 
 
 Pub Analyzer is a **cross-platform** app, this means it runs on Linux, macOS, and Windows. But the rendering of colors within the application depends on the **terminal** you use. If this is not a problem for you, any terminal will do the job, otherwise, more details below.
@@ -24,27 +25,77 @@ There's really not much to say. You should definitely go straight for the new [W
 
 ## Installation
 
-Install Pub Analyzer via PyPI, with the following command in the terminal:
+Choose your preferred installation tool and run its command in the terminal:
 
-```
-python -m pip install pub-analyzer
-```
+=== "pip"
 
-We aim to maintain a minimal list of dependencies, but keep in mind that the project is in a very early stage, and significant changes might occur. You may prefer to keep the installation in an isolated environment using [venv](https://docs.python.org/3/library/venv.html){target=_blank}.
+    ```
+    python -m pip install pub-analyzer
+    ```
 
-If a new version is released, you can update using pip with the following command:
+    To keep the installation separate from other Python projects, use a virtual environment created with [venv](https://docs.python.org/3/library/venv.html){target=_blank}.
 
-```
-python -m pip install -U pub-analyzer
-```
+=== "uv"
+
+    ```
+    uv tool install pub-analyzer
+    ```
+
+    [uv](https://docs.astral.sh/uv/){target=_blank} installs the app in its own isolated environment and downloads a suitable version of Python if needed. To try the app without installing it, run `uvx pub-analyzer`.
+
+=== "Poetry"
+
+    ```
+    poetry add pub-analyzer
+    ```
+
+    [Poetry](https://python-poetry.org/){target=_blank} adds Pub Analyzer to the project in the current directory and installs it in that project's environment.
+
+We keep dependencies to a minimum. Pub Analyzer is still in early development, so significant changes may occur between releases.
+
+To update to the latest release, use the command for your installation tool:
+
+=== "pip"
+
+    ```
+    python -m pip install -U pub-analyzer
+    ```
+
+=== "uv"
+
+    ```
+    uv tool upgrade pub-analyzer
+    ```
+
+=== "Poetry"
+
+    ```
+    poetry add pub-analyzer@latest
+    ```
+
+    `poetry update` stays within the project's existing version constraint. For Pub Analyzer, that range stops before the next minor version.
 
 ## Run it
 
 Everything is ready to go :rocket:. Open the app with the following command:
 
-```
-python -m pub_analyzer
-```
+=== "pip"
+
+    ```
+    python -m pub_analyzer
+    ```
+
+=== "uv"
+
+    ```
+    pub-analyzer
+    ```
+
+=== "Poetry"
+
+    ```
+    poetry run pub-analyzer
+    ```
 
 You should see the following:
 
@@ -63,7 +114,7 @@ The key is saved in the Pub Analyzer configuration file, which you can also edit
 api_key = "your-key"
 ```
 
-The file lives at:
+The file is stored at:
 
 | Platform      | Path                                          |
 | ------------- | --------------------------------------------- |
@@ -78,9 +129,9 @@ Alternatively, set the `PUB_ANALYZER_API_KEY` environment variable, which takes 
 export PUB_ANALYZER_API_KEY="your-key"
 ```
 
-!!! Warning "Keep your key private"
+!!! Danger "Keep your key private"
     The key is sent to OpenAlex as a query parameter. Pub Analyzer never writes it to its logs, but treat it like a password: do not commit it, and do not paste it into bug reports.
 
 ## Need help?
 
-The [User Guide](./user/index.md) section is the best place to understand how to use Pub Analyzer. If you have more questions, go to the [Help](./help.md) section.
+See the [User Guide](./user/index.md) for help using the app, or the [Dev Guide](./dev/index.md) to generate reports from Python. For questions and support, visit [Help](./help.md).

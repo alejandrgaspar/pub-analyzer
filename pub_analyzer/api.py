@@ -241,7 +241,7 @@ class AsyncPubAnalyzer:
             Matching authors, best match first. Each result's `hint` names the author's institution.
 
         Raises:
-            PubAnalyzerError: The search failed. See [`errors`][pub_analyzer.errors].
+            PubAnalyzerError: The search failed. See [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and the errors below it.
         """
         if not query.strip():
             return []
@@ -260,7 +260,7 @@ class AsyncPubAnalyzer:
             Matching institutions, best match first.
 
         Raises:
-            PubAnalyzerError: The search failed. See [`errors`][pub_analyzer.errors].
+            PubAnalyzerError: The search failed. See [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and the errors below it.
         """
         if not query.strip():
             return []
@@ -281,7 +281,7 @@ class AsyncPubAnalyzer:
         Raises:
             ValueError: The ID is not an author ID.
             NotFoundError: OpenAlex has no such author.
-            PubAnalyzerError: The request failed. See [`errors`][pub_analyzer.errors].
+            PubAnalyzerError: The request failed. See [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and the errors below it.
         """
         key = _author_key(author)
         client = self._client()
@@ -300,7 +300,7 @@ class AsyncPubAnalyzer:
         Raises:
             ValueError: The ID is not an institution ID.
             NotFoundError: OpenAlex has no such institution.
-            PubAnalyzerError: The request failed. See [`errors`][pub_analyzer.errors].
+            PubAnalyzerError: The request failed. See [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and the errors below it.
         """
         key = _institution_key(institution)
         client = self._client()
@@ -336,7 +336,7 @@ class AsyncPubAnalyzer:
         Raises:
             ValueError: An ID is not an author ID.
             NotFoundError: OpenAlex has no such author.
-            PubAnalyzerError: A request failed. See [`errors`][pub_analyzer.errors].
+            PubAnalyzerError: A request failed. See [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and the errors below it.
         """
         key = _author_key(author)
         extra_keys = [_author_key(profile) for profile in extra_profiles]
@@ -386,7 +386,7 @@ class AsyncPubAnalyzer:
         Raises:
             ValueError: An ID is not an institution ID.
             NotFoundError: OpenAlex has no such institution.
-            PubAnalyzerError: A request failed. See [`errors`][pub_analyzer.errors].
+            PubAnalyzerError: A request failed. See [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and the errors below it.
 
         Warning:
             Institutions can have hundreds of thousands of works. Their reports take a long

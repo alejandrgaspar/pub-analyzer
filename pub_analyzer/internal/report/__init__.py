@@ -3,8 +3,8 @@
 Deprecated:
     `make_author_report` and `make_institution_report` stay importable from here for code
     written against earlier versions, which the documentation pointed at this module. Use
-    [`AsyncPubAnalyzer`][pub_analyzer.AsyncPubAnalyzer] or
-    [`PubAnalyzer`][pub_analyzer.PubAnalyzer] instead.
+    [`AsyncPubAnalyzer`][pub_analyzer.api.AsyncPubAnalyzer] or
+    [`PubAnalyzer`][pub_analyzer.api.PubAnalyzer] instead.
 """
 
 import functools

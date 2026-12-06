@@ -27,13 +27,14 @@ nav = [
   ] },
   { "Dev Guide" = [
     "dev/index.md",
+    "dev/reports.md",
+    "dev/files.md",
+    "dev/errors.md",
   ] },
   { "API" = [
-    { "Internal" = [
-      "api/internal/identifier.md",
-      "api/internal/render.md",
-      "api/internal/report.md",
-    ] },
+    "api/client.md",
+    "api/files.md",
+    "api/errors.md",
     { "Models" = [
       "api/models/author.md",
       "api/models/institution.md",
@@ -41,6 +42,11 @@ nav = [
       "api/models/source.md",
       "api/models/topic.md",
       "api/models/work.md",
+    ] },
+    { "Internal" = [
+      "api/internal/identifier.md",
+      "api/internal/render.md",
+      "api/internal/report.md",
     ] },
   ] },
   { "Roadmap" = [

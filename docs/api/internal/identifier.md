@@ -1,16 +1,19 @@
 # Identifier
 
-Within OpenAlex, IDs consist of two core components: a consistent base, `https://openalex.org/`, and a unique resource identifier called the Key, such as `A000000000`. Consequently, a complete ID is structured as `https://openalex.org/A000000000`.
+!!! Info "Internal"
+    Client methods accept OpenAlex keys, full URLs and models directly, so you rarely need these helpers. They are internal functions and may change in any release.
 
-While querying the API using the full ID is an option, at **pub analyzer**, we prefer utilizing only the key. This choice enhances the clarity of logs and proves especially helpful during debugging.
+An OpenAlex ID combines the base URL `https://openalex.org/` with an entity key, such as `A000000000`, to form a full ID like `https://openalex.org/A000000000`.
 
-Hence, the subsequent functions have been devised. They accept entity models as input and yield the corresponding keys from their IDs.
+Pub Analyzer uses the shorter key internally to keep logs readable and simplify debugging.
+
+These helpers extract keys from the IDs stored in entity models.
 
 !!! info
-    For further details about the OpenAlex IDs, consult the [documentation](https://docs.openalex.org/how-to-use-the-api/get-single-entities#the-openalex-id){target=_blank}.
+    See the [OpenAlex documentation](https://docs.openalex.org/how-to-use-the-api/get-single-entities#the-openalex-id){target=_blank} for more about IDs.
 
 !!! tip "How to recognize the type of entity?"
-    You can deduce the entity's type from the ID itself. This is possible because all keys commence with a letter that corresponds to the entity's type: **W**(ork), **A**(uthor), **S**(ource), **I**(nstitution), **C**(oncept), **P**(ublisher), or **F**(under). Quite convenient, isn't it?
+    The first letter of a key identifies the entity type. Examples include **W** for works, **A** for authors, **S** for sources, **I** for institutions, **C** for concepts, **P** for publishers and **F** for funders.
 
 ::: pub_analyzer.internal.identifier
     options:

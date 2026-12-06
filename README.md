@@ -27,7 +27,7 @@
 
 ## What is Pub Analyzer for?
 
-Pub Analyzer is a tool designed to retrieve, process and present in a concise and understandable way the scientific production of a researcher, including detailed information about their articles, citations, collaborations and other relevant metrics. The tool automates the collection and processing of data, providing users with a comprehensive view of the impact of their research and contributions in academia.
+Pub Analyzer collects and organizes a researcher's publications, citations, collaborations and related metrics into clear, detailed reports. It automates data collection and processing to help researchers understand and document the impact of their work.
 
 All our information comes from OpenAlex, an open and complete catalog of the world's scholarly papers, researchers, journals, and institutions &mdash; along with all the ways they're connected to one another. This is the key piece to **make all this possible**.
 
@@ -35,7 +35,7 @@ Pub Analyzer generates reports that you can view directly within the app, **expo
 
 ## Why use Pub Analyzer?
 
-Researchers are generally required to submit scientific production reports when seeking promotions or funding to support their ongoing research. Instead of laborious manual tracking of their publications and citations, researchers now have the opportunity to perform all of these tasks automatically **in a matter of minutes**.
+Researchers often need publication reports when applying for promotions or research funding. Pub Analyzer automates the time-consuming work of collecting publications and counting citations, so you can spend more time on your research.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ Pub Analyzer requires **Python 3.11 or later** and can run on Linux, macOS, and 
 
 ## Installation
 
-Install Pub Analyzer via PyPI, with the following command:
+Install Pub Analyzer from PyPI:
 
 ```
 pip install pub-analyzer
@@ -57,9 +57,25 @@ Open the app with the following command:
 pub-analyzer
 ```
 
+### From Python
+
+You can also use Pub Analyzer as a Python library to generate reports from scripts, scheduled jobs or notebooks:
+
+```python
+from pub_analyzer import PubAnalyzer, render_pdf, save_report
+
+with PubAnalyzer() as pa:
+    report = pa.author_report("A5015201707")
+
+save_report(report, "report.json")
+render_pdf(report, "report.pdf")
+```
+
+To generate reports, get an OpenAlex API key at [openalex.org/settings/api](https://openalex.org/settings/api) and set the `PUB_ANALYZER_API_KEY` environment variable. See the [Dev Guide](https://pub-analyzer.com/dev/) for setup details and more examples.
+
 ## Documentation
 
-See [documentation](https://pub-analyzer.com/) for more details.
+See the [documentation](https://pub-analyzer.com/) for installation instructions, usage guides and the API reference.
 
 ## Contributing
 

@@ -1,38 +1,59 @@
 # Report
 
-If you're using pub analyzer as an external library, you'll find pretty much everything you need here. This is where all the magic happens. :magic_wand:
+!!! Warning "Deprecated"
+    `make_author_report` and `make_institution_report` in `pub_analyzer.internal.report` are deprecated and will be removed in a future release. They still work but emit a `DeprecationWarning`. Use the [clients](../client.md) as shown below and in the [Dev Guide](../../dev/index.md).
 
-Suppose you already have an author model. Let's see how to generate a scientific production report of that author.
+Earlier versions of this documentation used internal functions to generate reports. The public clients now handle author lookup, offer both blocking and asynchronous methods, and raise [library-specific errors](../errors.md).
 
-```python
-import asyncio
+## Moving to the clients
 
-from pub_analyzer.internal.report import make_author_report
-from pub_analyzer.models.author import Author
+=== "Before"
 
-author = Author(**kwargs) # (1)!
-report = asyncio.run(make_author_report(author=author)) # (2)!
-```
+    ```python
+    import asyncio
+    from datetime import datetime
 
-1. Use real information instead of `**kwargs` placeholder.
-2. Functions are defined as asynchronous since their primary use occurs within a TUI context. We apologize for any inconvenience this may cause.
+    from pub_analyzer.internal.report import FromDate, ToDate, make_author_report
+    from pub_analyzer.models.author import Author
 
-And that's it! that's all. Well, maybe you want to export the report to a format like JSON, that's where pydantic does its magic.
+    author = Author(**kwargs)
+    report = asyncio.run(
+        make_author_report(
+            author=author,
+            pub_from_date=FromDate(datetime(2020, 1, 1)),
+            pub_to_date=ToDate(datetime(2024, 12, 31)),
+        )
+    )
 
+    with open("report.json", mode="w", encoding="utf-8") as file:
+        file.write(report.model_dump_json(indent=2, by_alias=True))
+    ```
 
-```python
-with open("report.json", mode="w", encoding="utf-8") as file:
-    file.write(report.model_dump_json(indent=2, by_alias=True)) # (1)!
-```
+=== "After"
 
-1.  It is important that you use the `by_alias=True` parameter, otherwise you will not be able to import correctly using the pub analyzer models.
+    ```python
+    from datetime import date
 
-:sparkles: ta-da!
+    from pub_analyzer import DateRange, PubAnalyzer, save_report
 
+    with PubAnalyzer() as pa:
+        report = pa.author_report(
+            "A5015201707",
+            published=DateRange(start=date(2020, 1, 1), end=date(2024, 12, 31)),
+        )
 
-!!! Note "Early stages"
-    In the early phases of the project, before Pub Analyzer existed as a TUI, the main goal was to emulate an Excel file. This file, based on input tables containing the works of an author and the works that reference them, categorized the types of citations. Later, the idea was expanded to encompass automating works retrieval. It was during this period that I stumbled across OpenAlex, and as they say, one thing led to another.
+    save_report(report, "report.json")
+    ```
 
-::: pub_analyzer.internal.report
-    options:
-        show_source: false
+| Before                                                    | After                                                                                  |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `make_author_report(author=author)`                       | `pa.author_report(author)`, which also accepts an author ID                           |
+| `make_institution_report(institution=institution)`        | `pa.institution_report(institution)`                                                   |
+| `pub_from_date=FromDate(...)`, `pub_to_date=ToDate(...)`  | `published=DateRange(start=..., end=...)`                                              |
+| `cited_from_date=FromDate(...)`, `cited_to_date=ToDate(...)` | `cited=DateRange(start=..., end=...)`                                               |
+| `extra_profiles=[...]`                                    | `extra_profiles=[...]`, which also accepts IDs                                        |
+| `on_progress=...`                                         | `on_progress=...`                                                                      |
+| `report.model_dump_json(by_alias=True)` written to a file | [`save_report(report, path)`][pub_analyzer.files.save_report]                          |
+| `httpx2.HTTPStatusError`, `httpx2.TransportError`         | [`PubAnalyzerError`][pub_analyzer.errors.PubAnalyzerError] and its subclasses     |
+
+The report format is unchanged apart from the new `schema_version` field. Previously saved reports still load without conversion.

@@ -1,25 +1,14 @@
 # Render
 
-Pub Analyzer provides the option to generate reports in PDF format, that summarizes all the available information. This process utilizes [typst](https://typst.app/){target=_blank}, the new markup-based typesetting system for the sciences. Let's see how to render a scientific production report for an author.
+!!! Info "Use `render_pdf`"
+    To generate a PDF from your code, import [`render_pdf`][pub_analyzer.files.render_pdf] from `pub_analyzer`. It returns PDF bytes and can optionally save them to a file. See [Saving, loading and rendering](../../dev/files.md#pdf).
 
-```python
-import asyncio
+    The internal function documented below may change in any release.
 
-from pub_analyzer.internal.render import render_report
-from pub_analyzer.models.report import AuthorReport
-
-report = AuthorReport(**kwargs) # (1)!
-pdf_bytes = render_report(report=report)
-
-with open('demo.pdf', mode="wb") as file:
-    file.write(pdf_bytes)
-```
-
-1. Use real information instead of `**kwargs` placeholder.
-
+Pub Analyzer uses [Typst](https://typst.app/){target=_blank}, a markup-based typesetting system, to create PDF summaries of author reports.
 
 !!! Warning
-    Currently, I have not discovered an efficient approach to generate a complete PDF summary for institutions, covering the huge volume of data in the reports. I am open to new ideas and suggestions about it.
+    Institution reports are not yet supported. Their volume of data makes a useful PDF summary difficult to design; ideas and suggestions are welcome.
 
 ::: pub_analyzer.internal.render
     options:
