@@ -42,7 +42,7 @@ Repository = "https://github.com/alejandrgaspar/pub-analyzer"
 Documentation = "https://pub-analyzer.com/"
 
 [build-system]
-requires = ["uv_build>=0.11.23,<0.12"]
+requires = ["uv_build>=0.11.23,<0.14"]
 build-backend = "uv_build"
 
 [project.scripts]
@@ -51,14 +51,14 @@ pub-analyzer = "pub_analyzer.main:run"
 [dependency-groups]
 dev = [
     "textual-dev==1.8.0",
-    "prek==0.4.3",
-    "ty==0.0.65",
-    "ruff==0.15.18",
-    "pytest==9.1.1",
-    "pytest-asyncio==1.4.0",
-    "vcrpy==8.5.0",
-    "pytest-recording==0.13.4",
-    "pytest-cov==7.0.0",
+    "prek==0.6.0",
+    "ty==1.0.0",
+    "ruff==0.17.6",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "vcrpy==9.4.2",
+    "pytest-recording==0.15.0",
+    "pytest-cov==7.1.0",
     "pytest-xdist==3.8.0",
 ]
 
