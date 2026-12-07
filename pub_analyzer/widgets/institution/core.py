@@ -55,7 +55,7 @@ class _InstitutionSummaryWidget(Static):
             yield Label("[bold]Make report:[/bold]", classes="block-title")
 
             # Filters
-            with Collapsible(title="Report filters.", classes="filter-collapsible"):
+            with Collapsible(title="Report filters", classes="filter-collapsible"):
                 # Institution publication Date Range
                 yield DateRangeFilter(checkbox_label="Publication date range:", id="institution-date-range-filter")
 

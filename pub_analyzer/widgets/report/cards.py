@@ -77,7 +77,7 @@ class AuthorshipCard(Card):
 
     def compose(self) -> ComposeResult:
         """Compose card."""
-        yield Label("[italic]Authorship's[/italic]", classes="card-title")
+        yield Label("[italic]Authorships[/italic]", classes="card-title")
 
         with VerticalScroll(classes="card-container"):
             for authorship in self.work.authorships:

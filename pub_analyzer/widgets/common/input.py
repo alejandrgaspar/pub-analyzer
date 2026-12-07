@@ -2,13 +2,14 @@
 
 import re
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
 from rich.highlighter import Highlighter
 from textual import on
 from textual.events import Key
 from textual.suggester import Suggester
-from textual.validation import Regex, Validator
+from textual.validation import ValidationResult, Validator
 from textual.widgets import Input as TextualInput
 
 
@@ -65,6 +66,25 @@ class DateSuggester(Suggester):
         return None
 
 
+class DateValidator(Validator):
+    """Accept real calendar dates formatted as `yyyy-mm-dd`."""
+
+    FORMAT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+    """Shape of the dates accepted, which `strptime` alone doesn't enforce: it also takes `2024-2-5`."""
+
+    def validate(self, value: str) -> ValidationResult:
+        """Check that the value is shaped like `yyyy-mm-dd` and names a day that exists, like `2024-02-29`."""
+        if self.FORMAT.fullmatch(value):
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                pass
+            else:
+                return self.success()
+
+        return self.failure("Input must be a date formatted as `yyyy-mm-dd`")
+
+
 class DateInput(Input):
     """Input with Date validation."""
 
@@ -96,9 +116,4 @@ class DateInput(Input):
             disabled=disabled,
         )
 
-        self.validators.append(
-            Regex(
-                regex=r"^(?P<year>\d{4})-((?P<longMonth>(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01]))|(?P<shortMonth>(0[469]|11)-(0[1-9]|[12][0-9]|30))|(?P<februaryMonth>(02)-([01][1-9]|[2][0-8])))$",
-                failure_description="Input must be formatted as `yyyy-mm-dd`",
-            )
-        )
+        self.validators.append(DateValidator())

@@ -7,6 +7,7 @@ from enum import Enum
 from textual import on, work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.message import Message
 from textual.widgets import Button, Label
 
 from pub_analyzer.files import render_pdf, save_report
@@ -33,6 +34,9 @@ class ExportReportPane(VerticalScroll):
 
     class ExportTypeSelector(Select[ExportFileType]):
         """Export file type selector."""
+
+    class ExportFinished(Message, bubble=False):
+        """An export ended, whether or not it succeeded."""
 
     def __init__(self, report: AuthorReport | InstitutionReport, suggest_prefix: str = "") -> None:
         self.report = report
@@ -61,20 +65,43 @@ class ExportReportPane(VerticalScroll):
 
     @work(exclusive=True, thread=True)
     def _export_report(self, file_type: ExportFileType, file_path: pathlib.Path) -> None:
-        """Export report."""
-        match file_type:
-            case self.ExportFileType.JSON:
-                save_report(self.report, file_path)
-            case self.ExportFileType.PDF if isinstance(self.report, AuthorReport):
-                # The file type selector only offers PDF for author reports.
-                render_pdf(self.report, file_path)
+        """Export the report, then tell the pane the export ended.
 
+        Info:
+            The app shows the outcome, so it is seen even if the report is closed meanwhile.
+        """
+        try:
+            match file_type:
+                case self.ExportFileType.JSON:
+                    save_report(self.report, file_path)
+                case self.ExportFileType.PDF if isinstance(self.report, AuthorReport):
+                    # The file type selector only offers PDF for author reports.
+                    render_pdf(self.report, file_path)
+        except OSError as exc:
+            self._notify_export_error(f"{file_path} could not be written: {exc.strerror or exc}")
+        except RuntimeError as exc:
+            # Typst raises it when it can't typeset the PDF, as when its packages can't be downloaded.
+            self._notify_export_error(f"The PDF could not be typeset. {exc}")
+        else:
+            self.app.call_from_thread(
+                self.app.notify,
+                title="Report exported successfully!",
+                message=f"The report was exported correctly. You can go see it at [i]{file_path}[/]",
+                timeout=20.0,
+            )
+        finally:
+            self.post_message(self.ExportFinished())
+
+    def _notify_export_error(self, message: str) -> None:
+        """Explain why the export failed, from the thread exporting."""
         self.app.call_from_thread(
-            self.app.notify,
-            title="Report exported successfully!",
-            message=f"The report was exported correctly. You can go see it at [i]{file_path}[/]",
-            timeout=20.0,
+            self.app.notify, title="Error exporting report!", message=message, severity="error", timeout=20.0, markup=False
         )
+
+    @on(ExportFinished)
+    def enable_export(self) -> None:
+        """Let the report be exported again, for example in the other format, to the directory chosen."""
+        self.query_one("#export-report-button", Button).disabled = self.query_one(FileSystemSelector).path_selected is None
 
     @on(Button.Pressed, "#export-report-button")
     async def export_report(self) -> None:
@@ -84,9 +111,9 @@ class ExportReportPane(VerticalScroll):
         file_type = self.query_one(self.ExportTypeSelector).value
 
         if export_path and file_name and file_type:
-            file_path = export_path.joinpath(file_name)
-            self._export_report(file_type=file_type, file_path=file_path)
-            self.query_one(Button).disabled = True
+            # Disabled until the export ends, so a second press doesn't write the file twice.
+            self.query_one("#export-report-button", Button).disabled = True
+            self._export_report(file_type=file_type, file_path=export_path.joinpath(file_name))
 
     def compose(self) -> ComposeResult:
         """Compose content pane."""
@@ -94,7 +121,7 @@ class ExportReportPane(VerticalScroll):
 
         with Vertical(id="export-form"):
             with Vertical(classes="export-form-input-container"):
-                yield Label("[b]Name File:[/]", classes="export-form-label")
+                yield Label("[b]File name:[/]", classes="export-form-label")
                 with Horizontal(classes="file-selector-container"):
                     type_options = list(self.ExportFileType.__members__.items())
                     selector_disabled = isinstance(self.report, InstitutionReport)

@@ -36,7 +36,7 @@ class LocationsTable(Static):
         locations_table.add_column("ISSN-L")
         locations_table.add_column("Is OA")
         locations_table.add_column("License")
-        locations_table.add_column("version")
+        locations_table.add_column("Version")
 
         for idx, location in enumerate(self.locations_list):
             if location.source:

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter
 from textual.pilot import Pilot
-from textual.widgets import Button, Tab, TabbedContent
+from textual.widgets import Button, Label, Tab, TabbedContent
 
 from pub_analyzer import files
 from pub_analyzer.internal.memory import paused_gc
@@ -212,6 +212,43 @@ async def test_report_that_is_not_utf8_shows_an_error(home: Path, monkeypatch: p
 
         assert notify.call_args.kwargs["title"] == "Error loading report!"
         assert app.query_one(LoadReportWidget) is loader
+        assert not app.query(ReportWidget)
+
+
+@pytest.mark.asyncio
+async def test_file_picker_says_it_chooses_a_report_file(home: Path) -> None:
+    """The file picker of the Load report page is titled for loading, not exporting."""
+    (home / "report.json").write_text(make_author_report().model_dump_json(by_alias=True), encoding="utf-8")
+
+    async with PubAnalyzerApp().run_test(size=(140, 60)) as pilot:
+        await open_loader(pilot)
+        picker, _ = await open_file_picker(pilot)
+
+        assert str(picker.query_one(".dialog-title", Label).render()) == "Report File"
+
+
+@pytest.mark.asyncio
+async def test_report_that_cannot_be_read_shows_an_error(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file that can't be read, here one deleted after it was chosen, is reported instead of closing the app."""
+    path = home / "report.json"
+    path.write_text(make_author_report().model_dump_json(by_alias=True), encoding="utf-8")
+
+    app = PubAnalyzerApp()
+    notify = spy_on_notifications(app, monkeypatch)
+
+    async with app.run_test(size=(140, 60)) as pilot:
+        loader = await open_loader(pilot)
+        await choose_file(pilot, path)
+        path.unlink()
+
+        await click_when_ready(pilot, loader.query_one("#load-report-button", Button))
+        await wait_until(pilot, lambda: notify.called)
+
+        assert notify.call_args.kwargs["title"] == "Error loading report!"
+        assert str(path) in notify.call_args.kwargs["message"]
+        assert notify.call_args.kwargs["severity"] == "error"
+        assert app.query_one(LoadReportWidget) is loader
+        assert not loader.loading
         assert not app.query(ReportWidget)
 
 

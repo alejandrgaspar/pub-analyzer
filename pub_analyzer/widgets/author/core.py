@@ -55,7 +55,7 @@ class _AuthorSummaryWidget(Static):
             yield Label("[bold]Make report:[/bold]", classes="block-title")
 
             # Filters
-            with Collapsible(title="Report filters.", classes="filter-collapsible"):
+            with Collapsible(title="Report filters", classes="filter-collapsible"):
                 # Author publication Date Range
                 yield DateRangeFilter(checkbox_label="Publication date range:", id="author-date-range-filter")
 

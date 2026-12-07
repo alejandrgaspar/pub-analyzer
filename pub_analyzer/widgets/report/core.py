@@ -323,8 +323,8 @@ class LoadReportWidget(Static):
             self.report = report
             super().__init__()
 
-    class ReportInvalid(Message, bubble=False):
-        """The file read does not hold a report of the type chosen."""
+    class ReportNotLoaded(Message, bubble=False):
+        """The file chosen cannot be read, or does not hold a report of the type chosen."""
 
         def __init__(self, reason: str) -> None:
             self.reason = reason
@@ -368,15 +368,17 @@ class LoadReportWidget(Static):
         try:
             report = load_report(file_path, report_type)
         except InvalidReportError as exc:
-            self.post_message(self.ReportInvalid(str(exc)))
+            self.post_message(self.ReportNotLoaded(str(exc)))
+        except OSError as exc:
+            self.post_message(self.ReportNotLoaded(f"{file_path} could not be read: {exc.strerror}"))
         else:
             self.post_message(self.ReportRead(report))
 
-    @on(ReportInvalid)
-    def explain_invalid_report(self, message: ReportInvalid) -> None:
-        """Explain that the file chosen does not hold a report of the type chosen."""
+    @on(ReportNotLoaded)
+    def explain_report_not_loaded(self, message: ReportNotLoaded) -> None:
+        """Explain why the file chosen could not be loaded."""
         self.loading = False
-        self.app.notify(title="Error loading report!", message=message.reason, severity="error", timeout=20.0)
+        self.app.notify(title="Error loading report!", message=message.reason, severity="error", timeout=20.0, markup=False)
 
     @on(ReportRead)
     async def show_report(self, message: ReportRead) -> None:
@@ -418,6 +420,7 @@ class LoadReportWidget(Static):
                 extension=[
                     ".json",
                 ],
+                dialog_title="Report File",
             )
             yield self.EntityTypeSelector(options=entity_options, value=self.entity_handler, allow_blank=False)
 

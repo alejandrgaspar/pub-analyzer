@@ -76,12 +76,18 @@ class PathSelectorModal(Modal[Path | None]):
     """
 
     def __init__(
-        self, path: str | Path, show_hidden_paths: bool = False, only_dir: bool = False, extension: list[str] | None = None
+        self,
+        path: str | Path,
+        show_hidden_paths: bool = False,
+        only_dir: bool = False,
+        extension: list[str] | None = None,
+        dialog_title: str = "Export Path",
     ) -> None:
         self.path = path
         self.show_hidden_paths = show_hidden_paths
         self.only_dir = only_dir
         self.extension = extension
+        self.dialog_title = dialog_title
 
         self.path_selected: Path | None = None
         super().__init__()
@@ -114,7 +120,7 @@ class PathSelectorModal(Modal[Path | None]):
     def compose(self) -> ComposeResult:
         """Compose Modal."""
         with VerticalScroll(id="dialog"):
-            yield Label("Export Path", classes="dialog-title")
+            yield Label(self.dialog_title, classes="dialog-title")
             yield FilteredDirectoryTree(
                 path=self.path, show_hidden_paths=self.show_hidden_paths, only_dir=self.only_dir, extension=self.extension
             )
@@ -164,12 +170,18 @@ class FileSystemSelector(Static):
             super().__init__()
 
     def __init__(
-        self, path: str | Path, show_hidden_paths: bool = False, only_dir: bool = False, extension: list[str] | None = None
+        self,
+        path: str | Path,
+        show_hidden_paths: bool = False,
+        only_dir: bool = False,
+        extension: list[str] | None = None,
+        dialog_title: str = "Export Path",
     ) -> None:
         self.path = path
         self.show_hidden_paths = show_hidden_paths
         self.only_dir = only_dir
         self.extension = extension
+        self.dialog_title = dialog_title
 
         self.path_selected: Path | None = None
         super().__init__()
@@ -189,7 +201,13 @@ class FileSystemSelector(Static):
                 self.post_message(self.FileSelected(file_selected=path))
 
         await self.app.push_screen(
-            PathSelectorModal(path=self.path, show_hidden_paths=self.show_hidden_paths, only_dir=self.only_dir, extension=self.extension),
+            PathSelectorModal(
+                path=self.path,
+                show_hidden_paths=self.show_hidden_paths,
+                only_dir=self.only_dir,
+                extension=self.extension,
+                dialog_title=self.dialog_title,
+            ),
             callback=update_file_selected,
         )
 

@@ -165,3 +165,39 @@ async def test_report_is_built_with_the_chosen_dates(entity: Entity, monkeypatch
     assert built_for.display_name == entity.details["display_name"]
     assert build_report.call_args.kwargs["published"] == DateRange(start=date(2020, 1, 1), end=date(2020, 12, 31))
     assert build_report.call_args.kwargs["cited"] is None
+
+
+@pytest.mark.parametrize(
+    ("value", "is_valid"),
+    [
+        pytest.param("2024-02-10", True, id="tenth-of-february"),
+        pytest.param("2024-02-29", True, id="leap-day"),
+        pytest.param("2023-02-29", False, id="leap-day-of-a-common-year"),
+        pytest.param("2024-04-31", False, id="day-past-the-end-of-the-month"),
+        pytest.param("2024-13-01", False, id="month-past-december"),
+        pytest.param("0000-01-01", False, id="year-zero"),
+        pytest.param("2024-2-5", False, id="unpadded"),
+        pytest.param("2024-02-10 ", False, id="trailing-space"),
+        pytest.param("", False, id="empty"),
+    ],
+)
+def test_date_input_accepts_only_real_dates(value: str, is_valid: bool) -> None:
+    """Dates are accepted when they exist in the calendar and are written as `yyyy-mm-dd`."""
+    result = DateInput().validate(value)
+
+    assert result is not None
+    assert result.is_valid is is_valid
+
+
+@pytest.mark.asyncio
+async def test_report_can_start_on_the_tenth_of_february() -> None:
+    """A date the filter once rejected, February 10, sets the range and unblocks the report."""
+    with openalex_returning(AN_AUTHOR):
+        async with PubAnalyzerApp().run_test(size=(140, 70)) as pilot:
+            summary = await show_summary(pilot, AN_AUTHOR)
+            date_filter = await enable_publication_date_filter(pilot, summary, AN_AUTHOR)
+            await set_dates(pilot, date_filter, start="2024-02-10", end="2024-02-29")
+
+            assert date_filter.from_date == datetime(2024, 2, 10)
+            assert date_filter.to_date == datetime(2024, 2, 29)
+            assert not summary.query_one("#make-report-button", Button).disabled

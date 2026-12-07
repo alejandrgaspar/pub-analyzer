@@ -113,13 +113,13 @@ class DownloadPane(VerticalScroll):
         pdf_url = self.query_one(Select).value
 
         if export_path and file_name:
-            file_path = export_path.joinpath(file_name)
-            self.download_work(file_path=file_path, pdf_url=pdf_url)
-            self.query_one(Button).disabled = True
+            # Disabled until the download ends, so a second press doesn't download the file twice.
+            self.query_one("#export-report-button", Button).disabled = True
+            self.download_work(file_path=export_path.joinpath(file_name), pdf_url=pdf_url)
 
     @work(exclusive=True)
     async def download_work(self, file_path: pathlib.Path, pdf_url: str) -> None:
-        """Download PDF."""
+        """Download the PDF, then let it be downloaded again, for example from another location."""
         async with httpx2.AsyncClient() as client:
             try:
                 self.log.info(f"Starting downloading: {pdf_url}")
@@ -167,6 +167,16 @@ class DownloadPane(VerticalScroll):
                         severity="error",
                         timeout=30.0,
                     )
+            except OSError as exc:
+                self.app.notify(
+                    title="Error saving the PDF!",
+                    message=f"{file_path} could not be written: {exc.strerror or exc}",
+                    severity="error",
+                    timeout=20.0,
+                    markup=False,
+                )
+
+        self.query_one("#export-report-button", Button).disabled = self.query_one(FileSystemSelector).path_selected is None
 
     def safe_filename(self, title: str) -> str:
         """Create a safe filename."""
@@ -181,7 +191,7 @@ class DownloadPane(VerticalScroll):
         suggest_file_name = f"{filename}.pdf"
         with Vertical(id="export-form"):
             with Vertical(classes="export-form-input-container"):
-                yield Label("[b]Name File:[/]", classes="export-form-label")
+                yield Label("[b]File name:[/]", classes="export-form-label")
 
                 with Horizontal(classes="file-selector-container"):
                     options = []
@@ -231,7 +241,7 @@ class WorkModal(Modal[None]):
 
             # Cards
             with Horizontal(classes="cards-container"):
-                # Authorship's
+                # Authorships
                 yield AuthorshipCard(work=self.work_report.work, author=self.author)
 
                 # OpenAccess Info
