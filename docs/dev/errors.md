@@ -20,7 +20,7 @@ from pub_analyzer import AuthenticationError, NotFoundError, PubAnalyzer, PubAna
 
 with PubAnalyzer() as pa:
     try:
-        report = pa.author_report("A5015201707")
+        report = pa.author_report("A5012515686")
     except NotFoundError:
         print("OpenAlex has no such author.")
     except (AuthenticationError, RateLimitError) as exc:

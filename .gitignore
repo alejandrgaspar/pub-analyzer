@@ -30,5 +30,8 @@ htmlcov/
 # Textual Screenshots
 .screenshot_cache
 
+# Report the User Guide screenshots are taken from
+.docs-screenshots-cache
+
 # Poetry build
 /dist

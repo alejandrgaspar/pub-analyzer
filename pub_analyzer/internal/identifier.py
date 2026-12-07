@@ -110,7 +110,7 @@ def _parse_key(openalex_id: str, prefix: str, entity: str) -> str:
     """Read the OpenAlex key of an entity from an ID written by a person.
 
     Args:
-        openalex_id: Key, like `A5015201707`, or URL ending in it, like `https://openalex.org/A5015201707`.
+        openalex_id: Key, like `A5012515686`, or URL ending in it, like `https://openalex.org/A5012515686`.
         prefix: Letter every key of the entity starts with.
         entity: Name of the entity, for the error message.
 
@@ -133,7 +133,7 @@ def parse_author_key(openalex_id: str) -> AuthorOpenAlexKey:
     """Read the OpenAlex key of an author from an ID written by a person.
 
     Args:
-        openalex_id: Key, like `A5015201707`, or URL ending in it, like `https://openalex.org/A5015201707`.
+        openalex_id: Key, like `A5012515686`, or URL ending in it, like `https://openalex.org/A5012515686`.
 
     Returns:
         Author OpenAlex key, upper case.
@@ -143,8 +143,8 @@ def parse_author_key(openalex_id: str) -> AuthorOpenAlexKey:
 
     Example:
         ```python
-        parse_author_key("https://openalex.org/a5015201707")
-        # 'A5015201707'
+        parse_author_key("https://openalex.org/a5012515686")
+        # 'A5012515686'
         ```
     """
     return _parse_key(openalex_id, prefix="A", entity="author")

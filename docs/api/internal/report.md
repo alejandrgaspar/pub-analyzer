@@ -38,7 +38,7 @@ Earlier versions of this documentation used internal functions to generate repor
 
     with PubAnalyzer() as pa:
         report = pa.author_report(
-            "A5015201707",
+            "A5012515686",
             published=DateRange(start=date(2020, 1, 1), end=date(2024, 12, 31)),
         )
 

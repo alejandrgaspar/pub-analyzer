@@ -101,7 +101,7 @@ def build_author_url(author_key: str) -> str:
     """Build the URL of a single author.
 
     Args:
-        author_key: OpenAlex key of the author, like `A5015201707`.
+        author_key: OpenAlex key of the author, like `A5012515686`.
 
     Returns:
         Author URL.

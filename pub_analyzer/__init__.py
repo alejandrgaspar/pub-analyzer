@@ -9,7 +9,7 @@ Example:
     from pub_analyzer import PubAnalyzer, save_report
 
     with PubAnalyzer() as pa:
-        report = pa.author_report("A5015201707")
+        report = pa.author_report("A5012515686")
 
     save_report(report, "report.json")
     ```

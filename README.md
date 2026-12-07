@@ -65,7 +65,7 @@ You can also use Pub Analyzer as a Python library to generate reports from scrip
 from pub_analyzer import PubAnalyzer, render_pdf, save_report
 
 with PubAnalyzer() as pa:
-    report = pa.author_report("A5015201707")
+    report = pa.author_report("A5012515686")
 
 save_report(report, "report.json")
 render_pdf(report, "report.pdf")

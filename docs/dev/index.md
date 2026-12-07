@@ -49,7 +49,7 @@ If you've already configured a key in the app, the library can use it without ad
 
 ## Your first report
 
-To generate an author report, pass the author's OpenAlex ID to the client. You can find the ID in their OpenAlex URL, such as `https://openalex.org/A5015201707`, or [search for the author](reports.md#finding-authors-and-institutions).
+To generate an author report, pass the author's OpenAlex ID to the client. You can find the ID in their OpenAlex URL, such as `https://openalex.org/A5012515686`, or [search for the author](reports.md#finding-authors-and-institutions).
 
 === "Blocking"
 
@@ -57,7 +57,7 @@ To generate an author report, pass the author's OpenAlex ID to the client. You c
     from pub_analyzer import PubAnalyzer, save_report
 
     with PubAnalyzer() as pa:
-        report = pa.author_report("A5015201707")
+        report = pa.author_report("A5012515686")
 
     print(report.author.display_name)
     save_report(report, "report.json")
@@ -73,7 +73,7 @@ To generate an author report, pass the author's OpenAlex ID to the client. You c
 
     async def main() -> None:
         async with AsyncPubAnalyzer() as pa:
-            report = await pa.author_report("A5015201707")
+            report = await pa.author_report("A5012515686")
 
         print(report.author.display_name)
         save_report(report, "report.json")
@@ -109,7 +109,7 @@ To adapt this guide's asyncio examples, remove the `async def main()` wrapper an
 from pub_analyzer import AsyncPubAnalyzer
 
 pa = AsyncPubAnalyzer()
-report = await pa.author_report("A5015201707")
+report = await pa.author_report("A5012515686")
 ```
 
 The kernel keeps the same event loop running between cells, so you can reuse `pa` in later cells during the same session. When you're finished, close it in another cell:

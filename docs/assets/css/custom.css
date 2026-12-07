@@ -19,3 +19,9 @@ div.doc-contents:not(.first) {
 .doc-function p strong {
   opacity: 0.85;
 }
+
+/* Pages of a PDF report: white pages, set off from the page around them. */
+img.pdf-page {
+  border: .05rem solid var(--md-default-fg-color--lightest);
+  box-shadow: var(--md-shadow-z1);
+}

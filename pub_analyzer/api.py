@@ -11,7 +11,7 @@ Example:
     from pub_analyzer import DateRange, PubAnalyzer, render_pdf, save_report
 
     with PubAnalyzer() as pa:
-        report = pa.author_report("A5015201707", published=DateRange(start=date(2020, 1, 1)))
+        report = pa.author_report("A5012515686", published=DateRange(start=date(2020, 1, 1)))
 
     save_report(report, "report.json")
     render_pdf(report, "report.pdf")
@@ -48,7 +48,7 @@ from pub_analyzer.models.institution import DehydratedInstitution, Institution, 
 from pub_analyzer.models.report import AuthorReport, InstitutionReport
 
 AuthorRef: TypeAlias = str | Author | AuthorResult | DehydratedAuthor
-"""An author: its OpenAlex ID, like `"A5015201707"` or `"https://openalex.org/A5015201707"`, or any author Model."""
+"""An author: its OpenAlex ID, like `"A5012515686"` or `"https://openalex.org/A5012515686"`, or any author Model."""
 
 InstitutionRef: TypeAlias = str | Institution | InstitutionResult | DehydratedInstitution
 """An institution: its OpenAlex ID, like `"I916541031"` or `"https://openalex.org/I916541031"`, or any institution Model."""
@@ -134,7 +134,7 @@ class AsyncPubAnalyzer:
 
         async def main() -> None:
             async with AsyncPubAnalyzer() as pa:
-                reports = await asyncio.gather(*(pa.author_report(key) for key in ["A5015201707", "A5088021854"]))
+                reports = await asyncio.gather(*(pa.author_report(key) for key in ["A5012515686", "A5088021854"]))
 
 
         asyncio.run(main())

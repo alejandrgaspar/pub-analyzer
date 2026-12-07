@@ -24,6 +24,13 @@ nav = [
   ] },
   { "User Guide" = [
     "user/index.md",
+    "user/search.md",
+    "user/reports.md",
+    "user/reading.md",
+    "user/works.md",
+    "user/export.md",
+    "user/load.md",
+    "user/troubleshooting.md",
   ] },
   { "Dev Guide" = [
     "dev/index.md",
@@ -108,6 +115,7 @@ pymdownx.details = {}
 pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
 pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
 pymdownx.highlight.anchor_linenums = true
+pymdownx.keys = {}
 pymdownx.superfences.custom_fences = [
   { name = "textual", class = "textual", format = "textual._doc.format_svg" },
 ]

@@ -1,4 +1,6 @@
 run := uv run
+# The documentation's tools, which aren't installed by default.
+run_docs := uv run --group docs
 
 typecheck:
 	$(run) ty check pub_analyzer tests
@@ -34,10 +36,14 @@ coverage-offline:
 		--ignore=tests/internal/test_make_report.py
 
 docs-serve:
-	$(run) zensical serve
+	$(run_docs) zensical serve
+
+# Screenshots of the User Guide, taken from the app against the live OpenAlex API.
+docs-screenshots:
+	$(run_docs) python scripts/docs_screenshots.py
 
 docs-clean-screenshot-cache:
 	rm -rf .screenshot_cache
 
 docs-build: docs-clean-screenshot-cache
-	$(run) zensical build --clean
+	$(run_docs) zensical build --clean

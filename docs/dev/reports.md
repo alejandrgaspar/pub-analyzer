@@ -10,7 +10,7 @@ Search by name, just as you would in the app's search bar:
 from pub_analyzer import PubAnalyzer
 
 with PubAnalyzer() as pa:
-    for author in pa.search_authors("Mario Molina"):
+    for author in pa.search_authors("Paolo Amore"):
         print(author.id, author.display_name, author.hint, author.works_count)
 ```
 
@@ -18,8 +18,8 @@ Each author result includes a `hint` with the author's institution to help disti
 
 Client methods that accept an author support any of these forms:
 
-- An OpenAlex key, such as `"A5015201707"`.
-- A full OpenAlex URL, such as `"https://openalex.org/A5015201707"`, copied from the OpenAlex website.
+- An OpenAlex key, such as `"A5012515686"`.
+- A full OpenAlex URL, such as `"https://openalex.org/A5012515686"`, copied from the OpenAlex website.
 - An author model, including a search result.
 
 Institution methods accept the same forms, with keys starting with `I`, such as `"I916541031"`. Passing an ID of the wrong type, such as an institution ID to an author method, raises `ValueError` before any request is sent.
@@ -28,7 +28,7 @@ Use `get_author` or `get_institution` to retrieve the full OpenAlex record witho
 
 ```python
 with PubAnalyzer() as pa:
-    author = pa.get_author("A5015201707")
+    author = pa.get_author("A5012515686")
 
 print(author.summary_stats.h_index)
 ```
@@ -37,7 +37,7 @@ print(author.summary_stats.h_index)
 
 ```python
 with PubAnalyzer() as pa:
-    report = pa.author_report("A5015201707")
+    report = pa.author_report("A5012515686")
 ```
 
 The client first retrieves the author's full record unless you pass a complete [`Author`][pub_analyzer.models.author.Author] model. If you already have one from `get_author`, pass it to avoid that extra request.
@@ -53,7 +53,7 @@ from pub_analyzer import DateRange, PubAnalyzer
 
 with PubAnalyzer() as pa:
     report = pa.author_report(
-        "A5015201707",
+        "A5012515686",
         published=DateRange(start=date(2020, 1, 1), end=date(2024, 12, 31)),
         cited=DateRange(start=date(2022, 1, 1)),
     )
@@ -66,11 +66,11 @@ These correspond to the app's two date filters. A range that ends before it star
 
 ### Several profiles of one person
 
-OpenAlex sometimes splits one person's publications across several author profiles. Include works from those additional profiles with `extra_profiles`:
+OpenAlex sometimes splits one person's publications across several author profiles. Include works from those additional profiles with `extra_profiles`, replacing `A5...` with their IDs:
 
 ```python
 with PubAnalyzer() as pa:
-    report = pa.author_report("A5015201707", extra_profiles=["A5088021854"])
+    report = pa.author_report("A5012515686", extra_profiles=["A5..."])
 ```
 
 ## Institution reports
@@ -97,7 +97,7 @@ Reports are [Pydantic](https://docs.pydantic.dev){target=_blank} models. The [re
 | `citation_summary` | Type A and type B citation counts across all works. |
 | `open_access_summary` | The number of works with each open access status. |
 | `works_type_summary` | The number of works of each type, such as articles or books. |
-| `sources_summary` | Journals and other sources hosting the works, ordered from most to least cited. |
+| `sources_summary` | Journals and other sources hosting the works, sorted by their 2-year mean citedness, highest first. |
 | `schema_version` | The report's format version. See [schema versions](files.md#schema-versions). |
 
 For example, list each work with its citation counts:
@@ -131,7 +131,7 @@ def show(progress: ReportProgress) -> None:
 
 
 with PubAnalyzer() as pa:
-    report = pa.author_report("A5015201707", on_progress=show)
+    report = pa.author_report("A5012515686", on_progress=show)
 ```
 
 Besides `description`, the progress object includes the current `stage`, the number of steps `done`, the `total` steps and the stage's completion `percentage`. The `total` is `None` until it is known.
@@ -148,7 +148,7 @@ import asyncio
 
 from pub_analyzer import AsyncPubAnalyzer, save_report
 
-AUTHORS = ["A5015201707", "A5088021854", "A5058237853"]
+AUTHORS = ["A5012515686", "A5088021854", "A5058237853"]
 
 
 async def main() -> None:
@@ -200,7 +200,7 @@ from pub_analyzer import AsyncPubAnalyzer
 async def main() -> None:
     async with httpx2.AsyncClient(proxy="http://proxy.example.org:8080", http2=True, timeout=30.0) as http_client:
         async with AsyncPubAnalyzer(http_client=http_client) as pa:
-            report = await pa.author_report("A5015201707")
+            report = await pa.author_report("A5012515686")
 
 
 asyncio.run(main())
