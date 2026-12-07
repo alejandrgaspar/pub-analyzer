@@ -1,6 +1,6 @@
 [project]
 name = "pub-analyzer"
-version = "0.5.7"
+version = "0.6.0"
 description = "A text user interface, written in python, which automates the generation of scientific production reports using OpenAlex"
 readme = "README.md"
 license = "MIT"
