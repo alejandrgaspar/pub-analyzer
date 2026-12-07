@@ -14,7 +14,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows :: Windows 10",
     "Operating System :: Microsoft :: Windows :: Windows 11",
@@ -29,11 +28,11 @@ classifiers = [
 
 dependencies = [
     "textual==8.2.8",
-    "httpx2[http2]==2.14.0",
-    "pydantic==2.14.3",
-    "pydantic-settings==2.16.2",
-    "typst==0.13.2",
-    "tomli-w==1.2.0",
+    "httpx2[http2]>=2.0,<3",
+    "pydantic>=2.11,<3",
+    "pydantic-settings>=2.9,<3",
+    "typst>=0.13.2,<0.14",
+    "tomli-w>=1.0,<2",
 ]
 
 [project.urls]
@@ -42,7 +41,7 @@ Repository = "https://github.com/alejandrgaspar/pub-analyzer"
 Documentation = "https://pub-analyzer.com/"
 
 [build-system]
-requires = ["uv_build>=0.11.23,<0.12"]
+requires = ["uv_build>=0.11.23,<0.14"]
 build-backend = "uv_build"
 
 [project.scripts]

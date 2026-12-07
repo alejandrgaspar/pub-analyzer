@@ -1378,14 +1378,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "httpx2", extras = ["http2"], specifier = "==2.14.0" },
+    { name = "httpx2", extras = ["http2"], specifier = ">=2.0,<3" },
     { name = "mkdocstrings", extras = ["python"], marker = "extra == 'docs'", specifier = "==1.0.8" },
     { name = "mkdocstrings-python", marker = "extra == 'docs'", specifier = "==2.0.11" },
-    { name = "pydantic", specifier = "==2.14.3" },
-    { name = "pydantic-settings", specifier = "==2.16.2" },
+    { name = "pydantic", specifier = ">=2.11,<3" },
+    { name = "pydantic-settings", specifier = ">=2.9,<3" },
     { name = "textual", specifier = "==8.2.8" },
-    { name = "tomli-w", specifier = "==1.2.0" },
-    { name = "typst", specifier = "==0.13.2" },
+    { name = "tomli-w", specifier = ">=1.0,<2" },
+    { name = "typst", specifier = ">=0.13.2,<0.14" },
     { name = "zensical", marker = "extra == 'docs'", specifier = "==0.1.1" },
 ]
 provides-extras = ["docs"]
