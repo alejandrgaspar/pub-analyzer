@@ -62,7 +62,7 @@ dev = [
 ]
 # Building the documentation and its screenshots. Not installed by default: use `uv run --group docs`.
 docs = [
-    "zensical==0.1.1",
+    "zensical==0.1.5",
     "mkdocstrings[python]==1.0.8",
     "mkdocstrings-python==2.0.11",
     "fonttools==4.69.1",
